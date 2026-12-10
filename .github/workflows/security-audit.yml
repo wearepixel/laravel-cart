@@ -1,0 +1,152 @@
+name: Security Audit
+
+on:
+  schedule:
+    - cron: "0 22 * * *" # daily at 8am Brisbane time (UTC+10)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  audit:
+    name: Audit locked dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find integration branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${{ github.event.repository.default_branch }}"
+          for candidate in develop staging; do
+            if gh api "repos/$REPO/branches/$candidate" > /dev/null 2>&1; then
+              ref="$candidate"
+              break
+            fi
+          done
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ steps.branch.outputs.ref }}
+          persist-credentials: false
+
+      # Synced scripts live on the default branch, which may differ from the
+      # integration branch checked out above.
+      - name: Checkout shared scripts
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: .pixel-workflows
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Audit composer.lock
+        id: composer
+        if: hashFiles('composer.lock') != ''
+        continue-on-error: true
+        run: |
+          # composer audit has no severity threshold, so filter its JSON.
+          # An advisory without a severity counts, so nothing is hidden.
+          report=$(composer audit --locked --abandoned=ignore --format=json --no-interaction || true)
+          count=$(jq '[.advisories[]?[]? | select(.severity != "low")] | length' <<< "$report")
+          if [ "$count" -gt 0 ]; then
+            composer audit --locked --abandoned=ignore --no-interaction || true
+            echo "::error::$count medium or higher advisories in composer.lock"
+            exit 1
+          fi
+          echo "No medium or higher advisories"
+
+      - name: Audit package-lock.json
+        id: npm
+        if: hashFiles('package-lock.json') != ''
+        continue-on-error: true
+        run: npm audit --package-lock-only --audit-level=moderate
+
+      - name: List security PRs waiting to merge
+        id: prs
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          prs=$(gh pr list --repo "$REPO" --author app/dependabot --state open --limit 100 \
+            --json number,url,title --jq '.[] | "\(.number) \(.url) \(.title)"')
+
+          list=""
+          count=0
+          while read -r number url title; do
+            [ -z "$number" ] && continue
+            severity=$(bash .pixel-workflows/.github/scripts/dependabot-security-severity.sh "$REPO" "$number")
+            case "$severity" in
+              none|low) continue ;;
+            esac
+            count=$((count + 1))
+            [ "$count" -le 15 ] && list+="• <$url|#$number> $title (*$severity*)"$'\n'
+          done <<< "$prs"
+
+          [ "$count" -gt 15 ] && list+="…and $((count - 15)) more"$'\n'
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          { echo "list<<PIXEL_EOF"; printf '%s' "$list"; echo "PIXEL_EOF"; } >> "$GITHUB_OUTPUT"
+          echo "$count security PRs at medium or higher"
+
+      - name: Send Slack digest
+        if: >-
+          !cancelled() && (steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
+          || steps.prs.outcome == 'failure' || (steps.prs.outputs.count != '' && steps.prs.outputs.count != '0'))
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          REF: ${{ steps.branch.outputs.ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMPOSER: ${{ steps.composer.outcome }}
+          NPM: ${{ steps.npm.outcome }}
+          PRS_OUTCOME: ${{ steps.prs.outcome }}
+          PR_COUNT: ${{ steps.prs.outputs.count }}
+          PR_LIST: ${{ steps.prs.outputs.list }}
+        run: |
+          failed=""
+          [ "$COMPOSER" = "failure" ] && failed="composer"
+          [ "$NPM" = "failure" ] && failed="${failed:+$failed and }npm"
+
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::error::SLACK_WEBHOOK_URL is not set on this repo, so the security digest was not delivered."
+            exit 1
+          fi
+
+          sections='[]'
+          if [ -n "$failed" ]; then
+            sections=$(jq -c --arg text "*Medium or higher vulnerabilities in $failed packages* on \`$REF\`" \
+              '. + [{type: "section", text: {type: "mrkdwn", text: $text}}]' <<< "$sections")
+          fi
+          if [ "$PRS_OUTCOME" = "failure" ]; then
+            sections=$(jq -c --arg text "*Could not list open security PRs* - check the run log" \
+              '. + [{type: "section", text: {type: "mrkdwn", text: $text}}]' <<< "$sections")
+          elif [ -n "$PR_COUNT" ] && [ "$PR_COUNT" != "0" ]; then
+            sections=$(jq -c --arg text "*$PR_COUNT security PRs to merge* (into the default branch; Pixel Workflows then opens a PR into \`$REF\`)"$'\n'"$PR_LIST" \
+              '. + [{type: "section", text: {type: "mrkdwn", text: $text}}]' <<< "$sections")
+          fi
+
+          payload=$(jq -n \
+            --arg heading ":rotating_light: *Daily security digest* for \`$REPO\`" \
+            --arg url "$RUN_URL" \
+            --argjson sections "$sections" \
+            '{
+              text: $heading,
+              blocks: ([{type: "section", text: {type: "mrkdwn", text: $heading}}] + $sections + [
+                {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View audit"}, url: $url}]}
+              ])
+            }')
+
+          status=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SLACK_WEBHOOK_URL" \
+            -H "Content-type: application/json" --data "$payload")
+          [ "$status" = "200" ] || { echo "::error::Slack returned HTTP $status"; exit 1; }
+
+      - name: Fail when vulnerabilities were found or PRs could not be listed
+        if: >-
+          !cancelled() && (steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
+          || steps.prs.outcome == 'failure')
+        run: exit 1
