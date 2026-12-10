@@ -2,97 +2,99 @@ name: Dependabot Slack Alert
 
 on:
   pull_request_target:
-    types: [opened]
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   notify:
-    name: Notify Slack of major update
+    name: Notify Slack of security or major update
     runs-on: ubuntu-latest
     if: github.actor == 'dependabot[bot]'
     steps:
-      - name: Check if major version bump
+      - name: Classify update
         id: check
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          from_major=$(echo "$PR_TITLE" | grep -oP 'from \K[0-9]+' | head -1)
-          to_major=$(echo "$PR_TITLE" | grep -oP 'to \K[0-9]+' | head -1)
+          # Titles of grouped PRs carry no versions, so read the metadata
+          # Dependabot writes into the commit message. Version updates always
+          # carry an update-type; security updates do not.
+          bodies=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json commits --jq '.commits[].messageBody')
+          dependency_count=$(grep -c 'dependency-name:' <<< "$bodies" || true)
+          typed_count=$(grep -c 'update-type:' <<< "$bodies" || true)
 
-          if [ -n "$from_major" ] && [ -n "$to_major" ] && [ "$from_major" != "$to_major" ]; then
-            echo "is_major=true" >> $GITHUB_OUTPUT
-            echo "Major bump detected: $from_major -> $to_major"
+          if [ "$typed_count" -lt "$dependency_count" ]; then
+            echo "kind=security" >> "$GITHUB_OUTPUT"
+          elif grep -q 'update-type: version-update:semver-major' <<< "$bodies"; then
+            echo "kind=major" >> "$GITHUB_OUTPUT"
           else
-            echo "is_major=false" >> $GITHUB_OUTPUT
-            echo "Minor/patch bump, skipping"
+            echo "kind=none" >> "$GITHUB_OUTPUT"
+            echo "Minor/patch version update, no alert"
           fi
 
       - name: Send Slack alert
-        if: steps.check.outputs.is_major == 'true'
+        if: steps.check.outputs.kind != 'none'
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          KIND: ${{ steps.check.outputs.kind }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
           REPO: ${{ github.repository }}
         run: |
           if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "SLACK_WEBHOOK_URL not configured for this repo, skipping"
-            exit 0
+            echo "::error::SLACK_WEBHOOK_URL is not set on this repo, so this alert was not delivered."
+            exit 1
+          fi
+
+          if [ "$KIND" = "security" ]; then
+            heading=":rotating_light: *Security update needs merging*"
+            context="Security updates are not auto-merged and open against $BASE. Merge it, then bring the fix into develop/staging."
+          else
+            heading=":dependabot: *Major dependency update requires review*"
+            context="Major version bumps are not auto-merged as they may contain breaking changes."
           fi
 
           payload=$(jq -n \
+            --arg heading "$heading" \
+            --arg context "$context" \
             --arg repo "$REPO" \
             --arg title "$PR_TITLE" \
             --arg url "$PR_URL" \
             --arg pr "#$PR_NUMBER" \
             '{
+              text: ($repo + ": " + $title),
               blocks: [
-                {
-                  type: "section",
-                  text: {
-                    type: "mrkdwn",
-                    text: ":dependabot: *Major dependency update requires review*"
-                  }
-                },
+                {type: "section", text: {type: "mrkdwn", text: $heading}},
                 {
                   type: "section",
                   fields: [
                     {type: "mrkdwn", text: ("*Repository*\n`" + $repo + "`")},
-                    {type: "mrkdwn", text: ("*Pull Request*\n<" + $url + "|" + $pr + ">") }
+                    {type: "mrkdwn", text: ("*Pull Request*\n<" + $url + "|" + $pr + ">")}
                   ]
                 },
-                {
-                  type: "section",
-                  text: {
-                    type: "mrkdwn",
-                    text: $title
-                  }
-                },
-                {
-                  type: "context",
-                  elements: [
-                    {
-                      type: "mrkdwn",
-                      text: "Major version bumps are not auto-merged as they may contain breaking changes."
-                    }
-                  ]
-                },
+                {type: "section", text: {type: "mrkdwn", text: $title}},
+                {type: "context", elements: [{type: "mrkdwn", text: $context}]},
                 {
                   type: "actions",
                   elements: [
-                    {
-                      type: "button",
-                      text: {type: "plain_text", text: "Review PR"},
-                      url: $url,
-                      style: "primary"
-                    }
+                    {type: "button", text: {type: "plain_text", text: "Review PR"}, url: $url, style: "primary"}
                   ]
                 }
               ]
             }')
 
-          curl -s -o /dev/null -w "%{http_code}" -X POST "$SLACK_WEBHOOK_URL" \
-            -H "Content-type: application/json" \
-            --data "$payload" | grep -q "^200$" \
-            && echo "Slack notification sent" \
-            || echo "Slack notification failed"
+          status=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SLACK_WEBHOOK_URL" \
+            -H "Content-type: application/json" --data "$payload")
+
+          if [ "$status" != "200" ]; then
+            echo "::error::Slack returned HTTP $status"
+            exit 1
+          fi
+          echo "Slack notification sent"
