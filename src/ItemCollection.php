@@ -53,8 +53,6 @@ class ItemCollection extends Collection
 
     /**
      * return the associated model of an item
-     *
-     * @return mixed
      */
     protected function getAssociatedModel(): mixed
     {

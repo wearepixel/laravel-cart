@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Wearepixel\Cart;
 
 use Illuminate\Support\Manager;
+use Wearepixel\Cart\Drivers\Contracts\CartDriver;
+use Wearepixel\Cart\Drivers\DatabaseDriver;
 use Wearepixel\Cart\Drivers\MultiDriver;
 use Wearepixel\Cart\Drivers\NullDriver;
 use Wearepixel\Cart\Drivers\RedisDriver;
 use Wearepixel\Cart\Drivers\SessionDriver;
-use Wearepixel\Cart\Drivers\DatabaseDriver;
-use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
 class CartManager extends Manager
 {
@@ -65,7 +65,7 @@ class CartManager extends Manager
     public function createMultiDriver(): CartDriver
     {
         $names = $this->config->get('cart.drivers.multi', ['session', 'database']);
-        $drivers = array_map(fn(string $name) => $this->driver($name), $names);
+        $drivers = array_map(fn (string $name) => $this->driver($name), $names);
 
         return new MultiDriver($drivers);
     }

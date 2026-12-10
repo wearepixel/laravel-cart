@@ -17,6 +17,7 @@ class DebugCommand extends Command
     {
         if (app()->isProduction()) {
             $this->error('cart:debug is not available in production.');
+
             return self::FAILURE;
         }
 
@@ -32,7 +33,7 @@ class DebugCommand extends Command
         $this->line("  Total:          <comment>{$data['total']}</comment>");
 
         if (! empty($data['conditions'])) {
-            $this->line("  Conditions:     <comment>" . implode(', ', $data['conditions']) . '</comment>');
+            $this->line('  Conditions:     <comment>'.implode(', ', $data['conditions']).'</comment>');
         } else {
             $this->line('  Conditions:     <comment>none</comment>');
         }
@@ -50,13 +51,13 @@ class DebugCommand extends Command
         $items = $cart->getContent();
 
         return [
-            'driver'         => $cart->getDriver()->getDriverName(),
-            'item_count'     => $items->count(),
+            'driver' => $cart->getDriver()->getDriverName(),
+            'item_count' => $items->count(),
             'total_quantity' => (int) $cart->getTotalQuantity(),
-            'subtotal'       => (float) $cart->getSubTotal(false),
-            'total'          => (float) $cart->getTotal(),
-            'conditions'     => $cart->getConditions()->map(fn($c) => $c->getName())->values()->toArray(),
-            'items'          => $items->map(fn($item) => [
+            'subtotal' => (float) $cart->getSubTotal(false),
+            'total' => (float) $cart->getTotal(),
+            'conditions' => $cart->getConditions()->map(fn ($c) => $c->getName())->values()->toArray(),
+            'items' => $items->map(fn ($item) => [
                 $item->id,
                 $item->name,
                 $item->price,

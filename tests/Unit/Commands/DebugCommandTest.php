@@ -1,6 +1,7 @@
 <?php
 
 use Wearepixel\Cart\Cart;
+use Wearepixel\Cart\CartCondition;
 use Wearepixel\Cart\Commands\DebugCommand;
 use Wearepixel\Cart\Drivers\NullDriver;
 
@@ -13,11 +14,11 @@ function makeDebugCart(): Cart
         new NullDriver('debug-session'),
         $events,
         'cart',
-        require __DIR__ . '/../../Helpers/ConfigMock.php',
+        require __DIR__.'/../../Helpers/ConfigMock.php',
     );
 }
 
-afterEach(fn() => Mockery::close());
+afterEach(fn () => Mockery::close());
 
 describe('DebugCommand::debugData()', function () {
     test('returns driver name', function () {
@@ -62,7 +63,7 @@ describe('DebugCommand::debugData()', function () {
 
     test('returns condition names', function () {
         $cart = makeDebugCart();
-        $cart->condition(new \Wearepixel\Cart\CartCondition([
+        $cart->condition(new CartCondition([
             'name' => 'GST', 'type' => 'tax', 'value' => '10%', 'target' => 'subtotal',
         ]));
         $data = DebugCommand::debugData($cart);

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\Shipping\ShippingRate;
 use Wearepixel\Cart\Exceptions\InvalidShippingRateException;
+use Wearepixel\Cart\Shipping\ShippingRate;
 
 class FlatRateShipping extends ShippingRate
 {
@@ -40,27 +40,37 @@ describe('ShippingRate', function () {
     });
 
     test('isApplicable() returning false causes toCondition() to throw', function () {
-        expect(fn() => (new FreeShipping)->toCondition())
+        expect(fn () => (new FreeShipping)->toCondition())
             ->toThrow(InvalidShippingRateException::class);
     });
 
     test('supports subtotal as target', function () {
-        $rate = new class extends ShippingRate {
+        $rate = new class extends ShippingRate
+        {
             protected string $name = 'Express';
             protected string $value = '+25';
             protected string $target = 'subtotal';
-            public function isApplicable(): bool { return true; }
+
+            public function isApplicable(): bool
+            {
+                return true;
+            }
         };
 
         expect($rate->toCondition()->getTarget())->toBe('subtotal');
     });
 
     test('supports maximum free shipping threshold', function () {
-        $rate = new class extends ShippingRate {
+        $rate = new class extends ShippingRate
+        {
             protected string $name = 'Conditional Shipping';
             protected string $value = '+15';
             protected ?float $maximum = 100.0;
-            public function isApplicable(): bool { return true; }
+
+            public function isApplicable(): bool
+            {
+                return true;
+            }
         };
 
         expect($rate->toCondition()->getMaximum())->toBe(100.0);

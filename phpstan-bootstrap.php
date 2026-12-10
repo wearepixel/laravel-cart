@@ -5,16 +5,15 @@
  * available at runtime in a Laravel application but are not present in the
  * standalone illuminate/* packages this package depends on.
  */
-
 if (! function_exists('app')) {
-    function app(string $abstract = null, array $parameters = []): mixed
+    function app(?string $abstract = null, array $parameters = []): mixed
     {
         return null;
     }
 }
 
 if (! function_exists('config')) {
-    function config(string|null $key = null, mixed $default = null): mixed
+    function config(?string $key = null, mixed $default = null): mixed
     {
         return null;
     }

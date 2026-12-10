@@ -18,7 +18,7 @@ test('event cart Created', function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     expect(true)->toBeTrue();
@@ -34,7 +34,7 @@ test('event cart adding', function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     $cart->add(455, 'Sample Item', 100.99, 2, []);
@@ -52,7 +52,7 @@ test('event cart adding multiple times', function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     $cart->add(455, 'Sample Item 1', 100.99, 2, []);
@@ -95,7 +95,7 @@ test('event cart adding multiple times scenario two', function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     $cart->add($items);
@@ -139,7 +139,7 @@ test('event cart remove item', function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     $cart->add($items);
@@ -185,7 +185,7 @@ test('event cart clear', function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     $cart->add($items);

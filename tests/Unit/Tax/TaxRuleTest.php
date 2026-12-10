@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\Tax\TaxRule;
 use Wearepixel\Cart\Exceptions\InvalidTaxRuleException;
+use Wearepixel\Cart\Tax\TaxRule;
 
 class AuGst extends TaxRule
 {
@@ -40,27 +40,37 @@ describe('TaxRule', function () {
     });
 
     test('isApplicable() returning false causes toCondition() to throw', function () {
-        expect(fn() => (new NotApplicableTax)->toCondition())
+        expect(fn () => (new NotApplicableTax)->toCondition())
             ->toThrow(InvalidTaxRuleException::class);
     });
 
     test('supports total as target', function () {
-        $tax = new class extends TaxRule {
+        $tax = new class extends TaxRule
+        {
             protected string $name = 'Sales Tax';
             protected string $value = '8%';
             protected string $target = 'total';
-            public function isApplicable(): bool { return true; }
+
+            public function isApplicable(): bool
+            {
+                return true;
+            }
         };
 
         expect($tax->toCondition()->getTarget())->toBe('total');
     });
 
     test('supports minimum threshold', function () {
-        $tax = new class extends TaxRule {
+        $tax = new class extends TaxRule
+        {
             protected string $name = 'Luxury Tax';
             protected string $value = '15%';
             protected ?float $minimum = 500.0;
-            public function isApplicable(): bool { return true; }
+
+            public function isApplicable(): bool
+            {
+                return true;
+            }
         };
 
         expect($tax->toCondition()->getMinimum())->toBe(500.0);

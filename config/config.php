@@ -22,9 +22,9 @@ return [
 
     'storage' => [
         'database' => [
-            'model'      => '',
-            'id'         => '',
-            'items'      => '',
+            'model' => '',
+            'id' => '',
+            'items' => '',
             'conditions' => '',
         ],
     ],
@@ -37,7 +37,7 @@ return [
     'drivers' => [
         'redis' => [
             'connection' => 'default',
-            'ttl'        => 604800, // 7 days in seconds
+            'ttl' => 604800, // 7 days in seconds
         ],
 
         'multi' => ['session', 'database'],

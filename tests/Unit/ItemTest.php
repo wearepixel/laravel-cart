@@ -3,6 +3,7 @@
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\CartCondition;
 use Wearepixel\Cart\Drivers\SessionDriver;
+use Wearepixel\Cart\Exceptions\UnknownModelException;
 use Wearepixel\Cart\Tests\Helpers\MockProduct;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
 
@@ -14,7 +15,7 @@ beforeEach(function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'shopping',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 });
 
@@ -47,7 +48,7 @@ test('item get conditions empty', function () {
 });
 
 test('item get conditions with conditions', function () {
-    $itemCondition1 = new \Wearepixel\Cart\CartCondition([
+    $itemCondition1 = new CartCondition([
         'name' => 'SALE 5%',
         'type' => 'sale',
         'target' => 'item',
@@ -73,11 +74,11 @@ test('item associate model', function () {
 
     $item = $this->cart->get(455);
 
-    expect($item->associatedModel)->toEqual(MockProduct::class, 'Item assocaited model should be ' . MockProduct::class);
+    expect($item->associatedModel)->toEqual(MockProduct::class, 'Item assocaited model should be '.MockProduct::class);
 });
 
 test('it will throw an exception when a non existing model is being associated', function () {
-    $this->expectException(\Wearepixel\Cart\Exceptions\UnknownModelException::class);
+    $this->expectException(UnknownModelException::class);
     $this->expectExceptionMessage('The supplied model SomeModel does not exist.');
 
     $this->cart->add(1, 'Test item', 1, 10.00)->associate('SomeModel');

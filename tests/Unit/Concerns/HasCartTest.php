@@ -31,7 +31,7 @@ function makeComponent(): FakeComponent
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
         'cart',
-        require __DIR__ . '/../../Helpers/ConfigMock.php',
+        require __DIR__.'/../../Helpers/ConfigMock.php',
     );
 
     return new FakeComponent($cart);
@@ -41,7 +41,7 @@ beforeEach(function () {
     $this->component = makeComponent();
 });
 
-afterEach(fn() => Mockery::close());
+afterEach(fn () => Mockery::close());
 
 describe('HasCart trait', function () {
     test('refreshCart() populates cartItems', function () {

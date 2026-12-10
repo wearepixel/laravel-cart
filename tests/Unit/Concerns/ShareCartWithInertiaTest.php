@@ -14,7 +14,7 @@ function makeCartForInertia(): Cart
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
         'cart',
-        require __DIR__ . '/../../Helpers/ConfigMock.php',
+        require __DIR__.'/../../Helpers/ConfigMock.php',
     );
 }
 
@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->cart = makeCartForInertia();
 });
 
-afterEach(fn() => Mockery::close());
+afterEach(fn () => Mockery::close());
 
 describe('ShareCartWithInertia', function () {
     test('data() returns items, total, subtotal, and count', function () {

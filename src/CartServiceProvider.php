@@ -18,7 +18,7 @@ class CartServiceProvider extends ServiceProvider
     {
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__ . '/../config/config.php' => config_path('cart.php'),
+                __DIR__.'/../config/config.php' => config_path('cart.php'),
             ], 'cart-config');
 
             $this->commands([
@@ -34,9 +34,9 @@ class CartServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__ . '/../config/config.php', 'cart');
+        $this->mergeConfigFrom(__DIR__.'/../config/config.php', 'cart');
 
-        $this->app->singleton('cart.manager', fn($app) => new CartManager($app));
+        $this->app->singleton('cart.manager', fn ($app) => new CartManager($app));
 
         $this->app->singleton('cart', function ($app) {
             $config = config('cart');

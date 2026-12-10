@@ -20,7 +20,7 @@ function makeCart(): Cart
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
         'cart',
-        require __DIR__ . '/../Helpers/ConfigMock.php',
+        require __DIR__.'/../Helpers/ConfigMock.php',
     );
 }
 
@@ -28,28 +28,44 @@ class TestCoupon extends Coupon
 {
     protected string $code = 'SAVE10';
     protected string $value = '-10%';
-    public function isValid(): bool { return true; }
+
+    public function isValid(): bool
+    {
+        return true;
+    }
 }
 
 class InvalidTestCoupon extends Coupon
 {
     protected string $code = 'EXPIRED';
     protected string $value = '-10%';
-    public function isValid(): bool { return false; }
+
+    public function isValid(): bool
+    {
+        return false;
+    }
 }
 
 class TestTax extends TaxRule
 {
     protected string $name = 'GST';
     protected string $value = '10%';
-    public function isApplicable(): bool { return true; }
+
+    public function isApplicable(): bool
+    {
+        return true;
+    }
 }
 
 class TestShipping extends ShippingRate
 {
     protected string $name = 'Flat Rate';
     protected string $value = '+10';
-    public function isApplicable(): bool { return true; }
+
+    public function isApplicable(): bool
+    {
+        return true;
+    }
 }
 
 beforeEach(function () {
@@ -57,7 +73,7 @@ beforeEach(function () {
     $this->cart->add(1, 'Widget', 100.00, 1);
 });
 
-afterEach(fn() => Mockery::close());
+afterEach(fn () => Mockery::close());
 
 describe('Cart first-class objects', function () {
     test('Cart::coupon() applies condition from a Coupon instance', function () {
@@ -68,7 +84,7 @@ describe('Cart first-class objects', function () {
     });
 
     test('Cart::coupon() throws when coupon is invalid', function () {
-        expect(fn() => $this->cart->coupon(new InvalidTestCoupon))
+        expect(fn () => $this->cart->coupon(new InvalidTestCoupon))
             ->toThrow(InvalidCouponException::class);
     });
 
@@ -89,9 +105,9 @@ describe('Cart first-class objects', function () {
     test('raw Cart::condition() still works alongside first-class objects', function () {
         $this->cart->coupon(new TestCoupon);
         $this->cart->condition(new CartCondition([
-            'name'   => 'Manual Discount',
-            'type'   => 'discount',
-            'value'  => '-5',
+            'name' => 'Manual Discount',
+            'type' => 'discount',
+            'value' => '-5',
             'target' => 'subtotal',
         ]));
 

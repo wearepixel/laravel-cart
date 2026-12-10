@@ -1,13 +1,11 @@
 {
     "preset": "laravel",
     "rules": {
-        "concat_space": {
-            "spacing": "one"
-        },
-        "class_attributes_separation": false,
-        "ordered_imports": {
-            "sort_algorithm": "length"
-        },
-        "not_operator_with_space": false
+        "class_attributes_separation": {
+            "elements": {
+                "method": "one",
+                "trait_import": "none"
+            }
+        }
     }
 }

@@ -19,7 +19,7 @@ beforeEach(function () {
         ),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigDatabaseMock.php')
+        require (__DIR__.'/../Helpers/ConfigDatabaseMock.php')
     );
 });
 
@@ -114,9 +114,9 @@ describe('database cart', function () {
 
     test('cart-level conditions survive database round-trip', function () {
         $this->cart->condition(new CartCondition([
-            'name'   => 'GST',
-            'type'   => 'tax',
-            'value'  => '10%',
+            'name' => 'GST',
+            'type' => 'tax',
+            'value' => '10%',
             'target' => 'subtotal',
         ]));
 
@@ -124,9 +124,9 @@ describe('database cart', function () {
         $events2 = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
         $events2->shouldReceive('dispatch');
 
-        $cart2 = new \Wearepixel\Cart\Cart(
-            new \Wearepixel\Cart\Drivers\DatabaseDriver(
-                \Wearepixel\Cart\Tests\Helpers\MockCartModel::class,
+        $cart2 = new Cart(
+            new DatabaseDriver(
+                MockCartModel::class,
                 'session_id',
                 'items',
                 'conditions',
@@ -134,7 +134,7 @@ describe('database cart', function () {
             ),
             $events2,
             'cart',
-            require (__DIR__ . '/../Helpers/ConfigDatabaseMock.php')
+            require (__DIR__.'/../Helpers/ConfigDatabaseMock.php')
         );
 
         $condition = $cart2->getCondition('GST');

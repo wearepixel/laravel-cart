@@ -12,14 +12,14 @@ beforeEach(function () {
         new SessionDriver(new SessionMock, 'uniquesessionkey123'),
         $events,
         'shopping',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 
     $this->cart2 = new Cart(
         new SessionDriver(new SessionMock, 'uniquesessionkey456'),
         $events,
         'wishlist',
-        require (__DIR__ . '/../Helpers/ConfigMock.php')
+        require (__DIR__.'/../Helpers/ConfigMock.php')
     );
 });
 

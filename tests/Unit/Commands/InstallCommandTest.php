@@ -4,7 +4,7 @@ use Wearepixel\Cart\Commands\InstallCommand;
 
 describe('InstallCommand', function () {
     test('scaffoldDirectories() creates the expected subdirectories', function () {
-        $base = sys_get_temp_dir() . '/cart-install-' . uniqid();
+        $base = sys_get_temp_dir().'/cart-install-'.uniqid();
 
         InstallCommand::scaffoldDirectories($base);
 
@@ -19,7 +19,7 @@ describe('InstallCommand', function () {
     });
 
     test('scaffoldDirectories() is idempotent - does not throw if dirs already exist', function () {
-        $base = sys_get_temp_dir() . '/cart-install-idem-' . uniqid();
+        $base = sys_get_temp_dir().'/cart-install-idem-'.uniqid();
 
         InstallCommand::scaffoldDirectories($base);
         InstallCommand::scaffoldDirectories($base);

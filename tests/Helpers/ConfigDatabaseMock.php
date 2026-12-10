@@ -1,5 +1,7 @@
 <?php
 
+use Wearepixel\Cart\Tests\Helpers\MockCartModel;
+
 return [
     'format_numbers' => true,
     'decimals' => 2,
@@ -8,7 +10,7 @@ return [
     'storage' => [
         'session',
         'database' => [
-            'model' => \Wearepixel\Cart\Tests\Helpers\MockCartModel::class,
+            'model' => MockCartModel::class,
             'id' => 'session_id',
             'items' => 'items',
             'conditions' => 'conditions',

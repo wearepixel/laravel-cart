@@ -29,9 +29,9 @@ abstract class TaxRule implements CartConditionable
         }
 
         $data = [
-            'name'   => $this->name,
-            'type'   => 'tax',
-            'value'  => $this->value,
+            'name' => $this->name,
+            'type' => 'tax',
+            'value' => $this->value,
             'target' => $this->target,
         ];
 

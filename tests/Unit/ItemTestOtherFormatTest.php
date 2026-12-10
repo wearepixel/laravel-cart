@@ -12,7 +12,7 @@ beforeEach(function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'shopping',
-        require (__DIR__ . '/../Helpers/ConfigMockOtherFormat.php')
+        require (__DIR__.'/../Helpers/ConfigMockOtherFormat.php')
     );
 });
 

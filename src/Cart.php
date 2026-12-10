@@ -5,19 +5,18 @@ declare(strict_types=1);
 namespace Wearepixel\Cart;
 
 use Closure;
+use Illuminate\Contracts\Events\Dispatcher;
 use PHPUnit\Framework\Assert;
 use Wearepixel\Cart\Coupons\Coupon;
+use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 use Wearepixel\Cart\Drivers\NullDriver;
+use Wearepixel\Cart\Exceptions\InvalidItemException;
+use Wearepixel\Cart\Exceptions\UnknownModelException;
 use Wearepixel\Cart\Helpers\Helpers;
 use Wearepixel\Cart\Shipping\ShippingRate;
 use Wearepixel\Cart\Tax\TaxRule;
 use Wearepixel\Cart\Testing\CartFactory;
 use Wearepixel\Cart\Validators\CartItemValidator;
-use Wearepixel\Cart\Exceptions\InvalidItemException;
-use Wearepixel\Cart\Exceptions\UnknownModelException;
-use Wearepixel\Cart\Exceptions\InvalidConditionException;
-use Illuminate\Contracts\Events\Dispatcher;
-use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
 class Cart
 {
@@ -44,7 +43,7 @@ class Cart
 
     public static function extend(string $name, Closure $resolver): void
     {
-        app('cart.manager')->extend($name, fn($app) => $resolver($app['session']->getId(), config('cart')));
+        app('cart.manager')->extend($name, fn ($app) => $resolver($app['session']->getId(), config('cart')));
     }
 
     public function getDriver(): CartDriver
@@ -196,10 +195,10 @@ class Cart
         }
 
         $data = [
-            'id'         => $id,
-            'name'       => $name,
-            'price'      => Helpers::normalizePrice($price),
-            'quantity'   => $quantity,
+            'id' => $id,
+            'name' => $name,
+            'price' => Helpers::normalizePrice($price),
+            'quantity' => $quantity,
             'attributes' => new ItemAttributeCollection($attributes),
             'conditions' => $conditions,
         ];
@@ -351,8 +350,8 @@ class Cart
 
         $conditions->put($condition->getName(), $condition);
 
-        $conditions = $conditions->reject(fn($c) => empty($c))
-            ->sortBy(fn($c) => $c->getOrder());
+        $conditions = $conditions->reject(fn ($c) => empty($c))
+            ->sortBy(fn ($c) => $c->getOrder());
 
         $this->saveConditions($conditions);
 
@@ -378,8 +377,8 @@ class Cart
     {
         $conditions = new CartConditionCollection($this->driver->getConditions());
 
-        $conditions = $conditions->reject(fn($c) => empty($c))
-            ->transform(fn($c) => $c instanceof CartCondition ? $c : new CartCondition($c));
+        $conditions = $conditions->reject(fn ($c) => empty($c))
+            ->transform(fn ($c) => $c instanceof CartCondition ? $c : new CartCondition($c));
 
         if ($active) {
             return $conditions
@@ -396,7 +395,7 @@ class Cart
         }
 
         return $array
-            ? $conditions->map(fn(CartCondition $c) => $c->toArray())->toArray()
+            ? $conditions->map(fn (CartCondition $c) => $c->toArray())->toArray()
             : $conditions;
     }
 
@@ -407,12 +406,12 @@ class Cart
 
     public function getConditionsByType(string $type): CartConditionCollection
     {
-        return $this->getConditions()->filter(fn(CartCondition $c) => $c->getType() === $type);
+        return $this->getConditions()->filter(fn (CartCondition $c) => $c->getType() === $type);
     }
 
     public function removeConditionsByType(string $type): void
     {
-        $this->getConditionsByType($type)->each(fn($c) => $this->removeCartCondition($c->getName()));
+        $this->getConditionsByType($type)->each(fn ($c) => $this->removeCartCondition($c->getName()));
     }
 
     public function removeCartCondition($conditionName): void
@@ -470,13 +469,13 @@ class Cart
 
     public function clearAllConditions(): void
     {
-        $this->getContent()->each(fn($item) => $this->clearItemConditions($item->id));
+        $this->getContent()->each(fn ($item) => $this->clearItemConditions($item->id));
         $this->clearCartConditions();
     }
 
     public function getSubTotalWithoutConditions(bool $formatted = true): int|float|string
     {
-        $sum = $this->getContent()->sum(fn($item) => $item->getPriceSum());
+        $sum = $this->getContent()->sum(fn ($item) => $item->getPriceSum());
 
         return Helpers::formatValue(floatval($sum), $formatted, $this->config);
     }
@@ -485,13 +484,13 @@ class Cart
     {
         $subTotal = 0.00;
 
-        $subTotalSum = $this->getContent()->sum(fn(ItemCollection $item) => $item->getPriceSumWithConditions(false));
+        $subTotalSum = $this->getContent()->sum(fn (ItemCollection $item) => $item->getPriceSumWithConditions(false));
 
         $conditionsForSubtotal = $this->getConditions()
-            ->filter(fn(CartCondition $c) => $c->getTarget() === 'subtotal')
-            ->filter(fn(CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $subTotalSum)
-            ->filter(fn(CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $subTotalSum)
-            ->sortBy(fn(CartCondition $c) => $c->getOrder());
+            ->filter(fn (CartCondition $c) => $c->getTarget() === 'subtotal')
+            ->filter(fn (CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $subTotalSum)
+            ->filter(fn (CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $subTotalSum)
+            ->sortBy(fn (CartCondition $c) => $c->getOrder());
 
         if ($conditionsForSubtotal->isEmpty()) {
             return Helpers::formatValue($subTotalSum, $formatted, $this->config);
@@ -513,10 +512,10 @@ class Cart
         $subTotal = $this->getSubTotal(false);
 
         $conditionsForTotal = $this->getConditions()
-            ->filter(fn(CartCondition $c) => $c->getTarget() === 'total')
-            ->filter(fn(CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $subTotal)
-            ->filter(fn(CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $subTotal)
-            ->sortBy(fn(CartCondition $c) => $c->getOrder());
+            ->filter(fn (CartCondition $c) => $c->getTarget() === 'total')
+            ->filter(fn (CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $subTotal)
+            ->filter(fn (CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $subTotal)
+            ->sortBy(fn (CartCondition $c) => $c->getOrder());
 
         if (! $conditionsForTotal->count()) {
             return Helpers::formatValue($subTotal, $this->config['format_numbers'], $this->config);
@@ -557,7 +556,7 @@ class Cart
             return 0;
         }
 
-        return $items->sum(fn($item) => $item['quantity']);
+        return $items->sum(fn ($item) => $item['quantity']);
     }
 
     public function getContent(): CartCollection
@@ -574,14 +573,14 @@ class Cart
 
                 if (is_array($item) && isset($item['conditions']) && is_array($item['conditions'])) {
                     $item['conditions'] = array_map(
-                        fn($c) => is_array($c) ? new CartCondition($c) : $c,
+                        fn ($c) => is_array($c) ? new CartCondition($c) : $c,
                         $item['conditions']
                     );
                 }
 
                 return new ItemCollection($item, $this->config);
             })
-            ->reject(fn($item) => ! ($item instanceof ItemCollection));
+            ->reject(fn ($item) => ! ($item instanceof ItemCollection));
     }
 
     public function isEmpty(): bool
@@ -607,8 +606,8 @@ class Cart
     protected function validate(array $item): array
     {
         $rules = [
-            'id'       => 'required',
-            'name'     => 'required',
+            'id' => 'required',
+            'name' => 'required',
             'quantity' => 'required|numeric|min:0.1',
         ];
 
@@ -664,7 +663,7 @@ class Cart
                 $data['conditions'] = [$conditions->toArray()];
             } elseif (is_array($conditions) || $conditions instanceof \Traversable) {
                 $data['conditions'] = collect($conditions)
-                    ->map(fn($c) => $c instanceof CartCondition ? $c->toArray() : $c)
+                    ->map(fn ($c) => $c instanceof CartCondition ? $c->toArray() : $c)
                     ->toArray();
             } else {
                 $data['conditions'] = [];
@@ -680,7 +679,7 @@ class Cart
 
     private function serializeConditions(CartConditionCollection $conditions): array
     {
-        return $conditions->map(fn(CartCondition $c) => $c->toArray())->all();
+        return $conditions->map(fn (CartCondition $c) => $c->toArray())->all();
     }
 
     protected function itemHasConditions(ItemCollection $item): bool
@@ -722,15 +721,15 @@ class Cart
     protected function fireEvent(string $name, ?string $type = null, mixed $data = null): mixed
     {
         $eventData = [
-            'session_key'    => $this->driver->getSessionKey(),
+            'session_key' => $this->driver->getSessionKey(),
             'session_driver' => $this->driver->getDriverName(),
-            'session_model'  => $this->driver->getSessionModel(),
+            'session_model' => $this->driver->getSessionModel(),
         ];
 
         if ($type) {
             $eventData[$type] = $data;
         }
 
-        return $this->events->dispatch('LaravelCart.' . $name, [$eventData, $this], true);
+        return $this->events->dispatch('LaravelCart.'.$name, [$eventData, $this], true);
     }
 }
