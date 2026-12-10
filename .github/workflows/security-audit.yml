@@ -52,8 +52,36 @@ jobs:
           # composer audit has no severity threshold, so filter its JSON.
           # An advisory without a severity counts, so nothing is hidden.
           report=$(composer audit --locked --abandoned=ignore --format=json --no-interaction || true)
-          count=$(jq '[.advisories[]?[]? | select(.severity != "low")] | length' <<< "$report")
+          # composer prints nothing at all for a lock with no packages.
+          if [ -z "$report" ] && jq -e '[.packages[]?, ."packages-dev"[]?] | length == 0' composer.lock > /dev/null; then
+            echo "No packages to audit"
+            exit 0
+          fi
+          if ! jq -e '.advisories | type == "object" or type == "array"' <<< "$report" > /dev/null 2>&1; then
+            echo "### composer.lock: audit did not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::composer audit returned no report"
+            composer audit --locked --abandoned=ignore --no-interaction || true
+            exit 1
+          fi
+          findings=$(jq -c '[.advisories[]?[]? | select(.severity != "low")]' <<< "$report")
+          count=$(jq length <<< "$findings")
           if [ "$count" -gt 0 ]; then
+            {
+              echo "### composer.lock: $count medium or higher advisories"
+              echo
+              echo "| Package | Installed | Severity | Advisories |"
+              echo "| --- | --- | --- | --- |"
+              jq -r --slurpfile lock composer.lock '
+                def esc: gsub("\\|"; "\\|");
+                def rank: {critical: 4, high: 3, medium: 2}[.] // 1;
+                ([$lock[0].packages[]?, $lock[0]."packages-dev"[]?] | map({key: .name, value: .version}) | from_entries) as $installed
+                | group_by(.packageName)
+                | map({name: .[0].packageName, severity: (map(.severity // "unknown") | max_by(rank)), advisories: .})
+                | sort_by(.severity | rank) | reverse | .[]
+                | "| \(.name) | \($installed[.name] // "?") | \(.severity) | "
+                  + (.advisories | map(if .link then "[\(.title | esc)](\(.link))" else (.title | esc) end) | join("<br>")) + " |"
+              ' <<< "$findings"
+            } >> "$GITHUB_STEP_SUMMARY"
             composer audit --locked --abandoned=ignore --no-interaction || true
             echo "::error::$count medium or higher advisories in composer.lock"
             exit 1
@@ -64,7 +92,35 @@ jobs:
         id: npm
         if: hashFiles('package-lock.json') != ''
         continue-on-error: true
-        run: npm audit --package-lock-only --audit-level=moderate
+        run: |
+          report=$(npm audit --package-lock-only --json || true)
+          if ! jq -e '.vulnerabilities | type == "object"' <<< "$report" > /dev/null 2>&1; then
+            echo "### package-lock.json: audit did not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::npm audit returned no report"
+            npm audit --package-lock-only || true
+            exit 1
+          fi
+          findings=$(jq -c '[.vulnerabilities[]? | select(.severity == "moderate" or .severity == "high" or .severity == "critical")]' <<< "$report")
+          count=$(jq length <<< "$findings")
+          if [ "$count" -gt 0 ]; then
+            {
+              echo "### package-lock.json: $count moderate or higher vulnerable packages"
+              echo
+              echo "| Package | Installed | Severity | Advisories |"
+              echo "| --- | --- | --- | --- |"
+              jq -r --slurpfile lock package-lock.json '
+                def esc: gsub("\\|"; "\\|");
+                def rank: {critical: 4, high: 3, moderate: 2}[.] // 1;
+                sort_by(.severity | rank) | reverse | .[]
+                | "| \(.name) | \($lock[0].packages["node_modules/" + .name].version // $lock[0].dependencies[.name].version // "?") | \(.severity) | "
+                  + ([.via[] | if type == "object" then "[\(.title | esc)](\(.url))" else "via \(.)" end] | unique | join("<br>"))
+                  + " |"' <<< "$findings"
+            } >> "$GITHUB_STEP_SUMMARY"
+            npm audit --package-lock-only --audit-level=moderate || true
+            echo "::error::$count moderate or higher vulnerable packages in package-lock.json"
+            exit 1
+          fi
+          echo "No moderate or higher vulnerabilities"
 
       - name: List security PRs waiting to merge
         id: prs
@@ -137,7 +193,7 @@ jobs:
             '{
               text: $heading,
               blocks: ([{type: "section", text: {type: "mrkdwn", text: $heading}}] + $sections + [
-                {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View audit"}, url: $url}]}
+                {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View vulnerabilities"}, url: $url}]}
               ])
             }')
 
@@ -149,4 +205,6 @@ jobs:
         if: >-
           !cancelled() && (steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
           || steps.prs.outcome == 'failure')
-        run: exit 1
+        run: |
+          echo "::error::A check above failed. Vulnerable packages are listed on the run summary page."
+          exit 1
