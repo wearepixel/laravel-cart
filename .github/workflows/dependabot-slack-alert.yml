@@ -10,70 +10,36 @@ permissions:
 
 jobs:
   notify:
-    name: Notify Slack of security or major update
+    name: Notify Slack of critical security or major update
     runs-on: ubuntu-latest
     if: github.actor == 'dependabot[bot]'
     steps:
+      # pull_request_target checks out the base branch, never the PR's code.
+      - name: Checkout shared scripts
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Classify update
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          # Titles of grouped PRs carry no versions, so read the metadata
-          # Dependabot writes into the commit message. Version updates always
-          # carry an update-type; security updates do not.
+          severity=$(bash .github/scripts/dependabot-security-severity.sh "$REPO" "$PR_NUMBER")
           bodies=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json commits --jq '.commits[].messageBody')
-          dependency_count=$(grep -c 'dependency-name:' <<< "$bodies" || true)
-          typed_count=$(grep -c 'update-type:' <<< "$bodies" || true)
+          echo "severity=$severity" >> "$GITHUB_OUTPUT"
 
-          if [ "$typed_count" -lt "$dependency_count" ]; then
-            : # security update, severity checked below
-          elif grep -q 'update-type: version-update:semver-major' <<< "$bodies"; then
-            echo "kind=major" >> "$GITHUB_OUTPUT"
-            exit 0
-          else
-            echo "kind=none" >> "$GITHUB_OUTPUT"
-            echo "Minor/patch version update, no alert"
-            exit 0
-          fi
-
-          case "$HEAD_REF" in
-            dependabot/composer/*) ecosystem=composer ;;
-            dependabot/npm_and_yarn/*) ecosystem=npm ;;
-            dependabot/github_actions/*) ecosystem=actions ;;
-            dependabot/go_modules/*) ecosystem=go ;;
-            *) ecosystem="" ;;
-          esac
-
-          # Severity of the advisories this PR fixes: those affecting the old
-          # version but not the new one, from GitHub's advisory database.
-          severities=""
-          if [ -n "$ecosystem" ]; then
-            while read -r package from to; do
-              [ -z "$package" ] && continue
-              before=$(gh api "advisories?ecosystem=$ecosystem&affects=$package@$from&per_page=100" --jq '[.[] | {ghsa_id, severity}]' || echo '[]')
-              after=$(gh api "advisories?ecosystem=$ecosystem&affects=$package@$to&per_page=100" --jq '[.[].ghsa_id]' || echo '[]')
-              severities+=$(jq -r --argjson after "$after" '.[] | select(.ghsa_id as $id | $after | index($id) | not) | .severity' <<< "$before")$'\n'
-            done < <(sed -nE 's/^(Bumps \[([^]]+)\]\([^)]*\)|Updates `([^`]+)`) from ([^ ]+) to ([^ ]+[^. ])\.?$/\2\3 \4 \5/p' <<< "$PR_BODY")
-          fi
-
-          worst=unknown
-          for level in low medium high critical; do
-            grep -qx "$level" <<< "$severities" && worst=$level
-          done
-          echo "severity=$worst" >> "$GITHUB_OUTPUT"
-          echo "Highest severity fixed: $worst"
-
-          # Unknown still alerts: a missed lookup must not hide a real fix.
-          if [ "$worst" = "low" ]; then
-            echo "kind=none" >> "$GITHUB_OUTPUT"
-            echo "Only low-severity advisories, no alert"
-          else
+          # Other security fixes are listed in the daily Security Audit digest.
+          if [ "$severity" = "critical" ]; then
             echo "kind=security" >> "$GITHUB_OUTPUT"
+          elif [ "$severity" = "none" ] && grep -q 'update-type: version-update:semver-major' <<< "$bodies"; then
+            echo "kind=major" >> "$GITHUB_OUTPUT"
+          else
+            echo "kind=none" >> "$GITHUB_OUTPUT"
+            echo "Severity $severity: no immediate alert"
           fi
 
       - name: Send Slack alert
@@ -95,7 +61,7 @@ jobs:
 
           if [ "$KIND" = "security" ]; then
             heading=":rotating_light: *Security update needs merging* ($SEVERITY severity)"
-            context="Security updates are not auto-merged and open against $BASE. Merge it, then bring the fix into develop/staging."
+            context="Critical, so posted straight away. Security updates open against $BASE; once merged, Pixel Workflows opens a PR bringing it into develop/staging."
           else
             heading=":dependabot: *Major dependency update requires review*"
             context="Major version bumps are not auto-merged as they may contain breaking changes."
