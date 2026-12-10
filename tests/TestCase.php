@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use Illuminate\Events\Dispatcher;
 use Illuminate\Container\Container;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Capsule\Manager as DB;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Events\Dispatcher;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 
 class TestCase extends BaseTestCase

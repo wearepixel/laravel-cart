@@ -13,10 +13,10 @@ class ShareCartWithInertia
         $cart ??= app('cart');
 
         return [
-            'items'    => $cart->getContent()->toArray(),
+            'items' => $cart->getContent()->toArray(),
             'subtotal' => (float) $cart->getSubTotal(false),
-            'total'    => (float) $cart->getTotal(),
-            'count'    => (int) $cart->getTotalQuantity(),
+            'total' => (float) $cart->getTotal(),
+            'count' => (int) $cart->getTotalQuantity(),
         ];
     }
 }

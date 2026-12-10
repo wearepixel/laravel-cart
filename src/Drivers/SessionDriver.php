@@ -18,8 +18,8 @@ class SessionDriver implements CartDriver
     ) {
         $this->session ??= app('session');
         $this->sessionKey ??= $this->session->getId();
-        $this->itemsKey = $this->sessionKey . '_cart_items';
-        $this->conditionsKey = $this->sessionKey . '_cart_conditions';
+        $this->itemsKey = $this->sessionKey.'_cart_items';
+        $this->conditionsKey = $this->sessionKey.'_cart_conditions';
     }
 
     public function getSessionKey(): string
@@ -36,8 +36,8 @@ class SessionDriver implements CartDriver
         $this->session->forget($this->conditionsKey);
 
         $this->sessionKey = $sessionKey;
-        $this->itemsKey = $sessionKey . '_cart_items';
-        $this->conditionsKey = $sessionKey . '_cart_conditions';
+        $this->itemsKey = $sessionKey.'_cart_items';
+        $this->conditionsKey = $sessionKey.'_cart_conditions';
 
         if ($items !== null) {
             $this->session->put($this->itemsKey, $items);

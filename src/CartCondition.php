@@ -2,9 +2,9 @@
 
 namespace Wearepixel\Cart;
 
+use Wearepixel\Cart\Exceptions\InvalidConditionException;
 use Wearepixel\Cart\Helpers\Helpers;
 use Wearepixel\Cart\Validators\CartConditionValidator;
-use Wearepixel\Cart\Exceptions\InvalidConditionException;
 
 class CartCondition
 {
@@ -81,7 +81,7 @@ class CartCondition
     /**
      * Get the number of items this condition applies to (null = all items)
      */
-    public function getAppliesToQuantity(): int|null
+    public function getAppliesToQuantity(): ?int
     {
         return isset($this->args['applies_to']) ? (int) $this->args['applies_to'] : null;
     }

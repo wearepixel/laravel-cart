@@ -29,9 +29,9 @@ abstract class ShippingRate implements CartConditionable
         }
 
         $data = [
-            'name'   => $this->name,
-            'type'   => 'shipping',
-            'value'  => $this->value,
+            'name' => $this->name,
+            'type' => 'shipping',
+            'value' => $this->value,
             'target' => $this->target,
         ];
 

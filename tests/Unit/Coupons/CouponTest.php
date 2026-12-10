@@ -40,29 +40,39 @@ describe('Coupon', function () {
     });
 
     test('respects custom target', function () {
-        $coupon = new class extends Coupon {
+        $coupon = new class extends Coupon
+        {
             protected string $code = 'TOTAL10';
             protected string $value = '-10%';
             protected string $target = 'total';
-            public function isValid(): bool { return true; }
+
+            public function isValid(): bool
+            {
+                return true;
+            }
         };
 
         expect($coupon->toCondition()->getTarget())->toBe('total');
     });
 
     test('includes minimum in condition when set', function () {
-        $coupon = new class extends Coupon {
+        $coupon = new class extends Coupon
+        {
             protected string $code = 'BIG10';
             protected string $value = '-10%';
             protected ?float $minimum = 100.0;
-            public function isValid(): bool { return true; }
+
+            public function isValid(): bool
+            {
+                return true;
+            }
         };
 
         expect($coupon->toCondition()->getMinimum())->toBe(100.0);
     });
 
     test('isValid() returning false causes toCondition() to throw', function () {
-        expect(fn() => (new NeverValidCoupon)->toCondition())
+        expect(fn () => (new NeverValidCoupon)->toCondition())
             ->toThrow(InvalidCouponException::class);
     });
 

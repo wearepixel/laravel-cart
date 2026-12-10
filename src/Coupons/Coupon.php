@@ -34,9 +34,9 @@ abstract class Coupon implements CartConditionable
         }
 
         $data = [
-            'name'   => $this->code,
-            'type'   => 'coupon',
-            'value'  => $this->value,
+            'name' => $this->code,
+            'type' => 'coupon',
+            'value' => $this->value,
             'target' => $this->target,
         ];
 

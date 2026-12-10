@@ -2,6 +2,7 @@
 
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Testing\CartFactory;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
@@ -15,7 +16,7 @@ function makeCartForFactory(): Cart
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
         'cart',
-        require __DIR__ . '/../../Helpers/ConfigMock.php',
+        require __DIR__.'/../../Helpers/ConfigMock.php',
     );
 }
 
@@ -24,7 +25,7 @@ beforeEach(function () {
     $this->factory = new CartFactory($this->cart);
 });
 
-afterEach(fn() => Mockery::close());
+afterEach(fn () => Mockery::close());
 
 describe('CartFactory', function () {
     test('withItems adds N generic items to the cart', function () {
@@ -67,12 +68,16 @@ describe('CartFactory', function () {
     });
 
     test('withCoupon adds a coupon condition to the cart', function () {
-        $coupon = new class extends \Wearepixel\Cart\Coupons\Coupon {
+        $coupon = new class extends Coupon
+        {
             protected string $code = 'SAVE10';
             protected string $value = '-10%';
             protected string $target = 'subtotal';
 
-            public function isValid(): bool { return true; }
+            public function isValid(): bool
+            {
+                return true;
+            }
         };
 
         $this->factory->withCoupon($coupon);

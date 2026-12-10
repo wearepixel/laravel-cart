@@ -13,7 +13,7 @@ beforeEach(function () {
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
         'cart',
-        require (__DIR__ . '/../Helpers/ConfigConditionsMock.php')
+        require (__DIR__.'/../Helpers/ConfigConditionsMock.php')
     );
 });
 
