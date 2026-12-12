@@ -44,10 +44,36 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
+      # Each repo owns its exceptions: advisories a developer has reviewed and
+      # accepted, such as ones already dismissed in Dependabot.
+      - name: Read audit ignore list
+        id: ignore
+        run: |
+          file=.github/security-audit-ignore
+          if [ ! -f "$file" ]; then
+            echo "list=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          entries=$(jq -R -s -c '
+            split("\n") | map(sub("^\\s+"; "") | sub("\\s+$"; ""))
+            | map(select(length > 0 and (startswith("#") | not)))
+            | map(capture("^(?<id>[^\\s#]+)(?<reason>.*)$") | .reason |= sub("^\\s*#?\\s*"; ""))
+          ' "$file")
+          # An entry without a reason is not honoured, so it cannot hide an advisory.
+          missing=$(jq -r '.[] | select(.reason == "") | .id' <<< "$entries")
+          if [ -n "$missing" ]; then
+            echo "::warning file=$file::Not ignoring these because they have no reason after a #: $(echo $missing)"
+          fi
+          entries=$(jq -c 'map(select(.reason != ""))' <<< "$entries")
+          echo "list=$entries" >> "$GITHUB_OUTPUT"
+          echo "Ignoring $(jq length <<< "$entries") advisories listed in $file"
+
       - name: Audit composer.lock
         id: composer
         if: hashFiles('composer.lock') != ''
         continue-on-error: true
+        env:
+          IGNORE: ${{ steps.ignore.outputs.list }}
         run: |
           # composer audit has no severity threshold, so filter its JSON.
           # An advisory without a severity counts, so nothing is hidden.
@@ -63,7 +89,29 @@ jobs:
             composer audit --locked --abandoned=ignore --no-interaction || true
             exit 1
           fi
-          findings=$(jq -c '[.advisories[]?[]? | select(.severity != "low")]' <<< "$report")
+          all=$(jq -c --argjson ignore "$IGNORE" '
+            [.advisories[]?[]? | select(.severity != "low")
+              | .ignored = ([.advisoryId, .cve, .sources[]?.remoteId] - [null] | any(IN($ignore[].id)))]
+          ' <<< "$report")
+          findings=$(jq -c 'map(select(.ignored | not))' <<< "$all")
+          ignored=$(jq -c 'map(select(.ignored))' <<< "$all")
+          if [ "$(jq length <<< "$ignored")" -gt 0 ]; then
+            {
+              echo "### composer.lock: ignored advisories"
+              echo
+              echo "| Package | Severity | Advisory | Reason |"
+              echo "| --- | --- | --- | --- |"
+              jq -r --argjson ignore "$IGNORE" '
+                def esc: gsub("\\|"; "\\|");
+                .[] | . as $a
+                | ($ignore | map(select(.id | IN($a.advisoryId, $a.cve, $a.sources[]?.remoteId))) | first.reason) as $reason
+                | "| \(.packageName) | \(.severity // "unknown") | "
+                  + (if .link then "[\(.title | esc)](\(.link))" else (.title | esc) end)
+                  + " | \($reason | esc) |"
+              ' <<< "$ignored"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           count=$(jq length <<< "$findings")
           if [ "$count" -gt 0 ]; then
             {
@@ -92,6 +140,8 @@ jobs:
         id: npm
         if: hashFiles('package-lock.json') != ''
         continue-on-error: true
+        env:
+          IGNORE: ${{ steps.ignore.outputs.list }}
         run: |
           report=$(npm audit --package-lock-only --json || true)
           if ! jq -e '.vulnerabilities | type == "object"' <<< "$report" > /dev/null 2>&1; then
@@ -100,7 +150,32 @@ jobs:
             npm audit --package-lock-only || true
             exit 1
           fi
-          findings=$(jq -c '[.vulnerabilities[]? | select(.severity == "moderate" or .severity == "high" or .severity == "critical")]' <<< "$report")
+          # A package stays flagged while it has an advisory not on the ignore
+          # list, or depends on a flagged package ("via" by name).
+          all=$(jq -c --argjson ignore "$IGNORE" '
+            def ghsa: .url | capture("(?<id>GHSA-[0-9a-z-]+)").id? // "";
+            [.vulnerabilities[]? | select(.severity == "moderate" or .severity == "high" or .severity == "critical")] as $vulns
+            | ([$vulns[] | select(any(.via[]; type == "object" and (ghsa | IN($ignore[].id) | not))) | .name]) as $direct
+            | (reduce range(0; $vulns | length) as $_ ($direct;
+                . as $keep | (. + [$vulns[] | select(any(.via[]; type == "string" and IN($keep[]))) | .name] | unique)))
+            | . as $keep
+            | $vulns | map(.ignored = (.name | IN($keep[]) | not))
+            | map(.ignoredVia = [.via[] | select(type == "object") | ghsa as $id
+                | select($id | IN($ignore[].id)) | {id: $id, title, url, reason: ($ignore | map(select(.id == $id)) | first.reason)}])
+          ' <<< "$report")
+          findings=$(jq -c 'map(select(.ignored | not))' <<< "$all")
+          ignored=$(jq -c '[.[] | .ignoredVia[]] | unique_by(.id)' <<< "$all")
+          if [ "$(jq length <<< "$ignored")" -gt 0 ]; then
+            {
+              echo "### package-lock.json: ignored advisories"
+              echo
+              echo "| Advisory | Reason |"
+              echo "| --- | --- |"
+              jq -r 'def esc: gsub("\\|"; "\\|");
+                .[] | "| [\(.title | esc)](\(.url)) | \(.reason | esc) |"' <<< "$ignored"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           count=$(jq length <<< "$findings")
           if [ "$count" -gt 0 ]; then
             {
@@ -108,12 +183,14 @@ jobs:
               echo
               echo "| Package | Installed | Severity | Advisories |"
               echo "| --- | --- | --- | --- |"
-              jq -r --slurpfile lock package-lock.json '
+              jq -r --slurpfile lock package-lock.json --argjson ignore "$IGNORE" '
                 def esc: gsub("\\|"; "\\|");
+                def ghsa: .url | capture("(?<id>GHSA-[0-9a-z-]+)").id? // "";
                 def rank: {critical: 4, high: 3, moderate: 2}[.] // 1;
                 sort_by(.severity | rank) | reverse | .[]
                 | "| \(.name) | \($lock[0].packages["node_modules/" + .name].version // $lock[0].dependencies[.name].version // "?") | \(.severity) | "
-                  + ([.via[] | if type == "object" then "[\(.title | esc)](\(.url))" else "via \(.)" end] | unique | join("<br>"))
+                  + ([.via[] | select(type == "string" or (ghsa | IN($ignore[].id) | not))
+                      | if type == "object" then "[\(.title | esc)](\(.url))" else "via \(.)" end] | unique | join("<br>"))
                   + " |"' <<< "$findings"
             } >> "$GITHUB_STEP_SUMMARY"
             npm audit --package-lock-only --audit-level=moderate || true
