@@ -102,6 +102,20 @@ items=$(jq -c --arg today "$today" --argjson state "$state" '
 
 jq -c 'map({key: .key, value: .since}) | from_entries' <<< "$items" > "$STATE_FILE"
 
+summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+if [ "$(jq length <<< "$items")" -gt 0 ]; then
+  {
+    echo "### Outstanding security items"
+    echo
+    echo "| Item | Severity | Next action | Open |"
+    echo "| --- | --- | --- | --- |"
+    jq -r '.[]
+      | (.text | gsub("<(?<u>[^|>]+)\\|(?<l>[^>]+)>"; "[\(.l)](\(.u))") | gsub("\\|"; "\\|")) as $item
+      | "| \($item) | \(.severity) | \(.action) | \(if .age <= 0 then "new" else "\(.age) days" end) |"' <<< "$items"
+    echo
+  } >> "$summary"
+fi
+
 reason=$(jq -r --argjson escalate "$ESCALATE_DAYS" --arg weekday "$weekday" '
   if length == 0 then empty
   elif any(.[]; .rank >= 3) then "critical or high"
@@ -113,6 +127,7 @@ reason=$(jq -r --argjson escalate "$ESCALATE_DAYS" --arg weekday "$weekday" '
 
 if [ -z "$reason" ]; then
   echo "Nothing to post today ($(jq length <<< "$items") outstanding, none new, urgent or overdue)"
+  [ "$(jq length <<< "$items")" -gt 0 ] && echo "Slack: not posted today, nothing new, critical, high or overdue." >> "$summary"
   exit 0
 fi
 
@@ -153,3 +168,4 @@ status=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SLACK_WEBHOOK_URL" \
   -H "Content-type: application/json" --data "$payload")
 [ "$status" = "200" ] || { echo "::error::Slack returned HTTP $status"; exit 1; }
 echo "Posted ($reason)"
+echo "Slack: posted ($reason)." >> "$summary"
