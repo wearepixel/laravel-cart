@@ -8,6 +8,8 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  checks: read
+  statuses: read
 
 jobs:
   audit:
@@ -112,6 +114,13 @@ jobs:
               echo
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          jq -c --slurpfile lock composer.lock '
+            def rank: {critical: 4, high: 3, medium: 2}[.] // 3;
+            ([$lock[0].packages[]?, $lock[0]."packages-dev"[]?] | map({key: .name, value: .version}) | from_entries) as $installed
+            | group_by(.packageName)
+            | map({package: .[0].packageName, installed: ($installed[.[0].packageName] // "?"),
+                severity: (map(.severity // "unknown") | max_by(rank))})
+          ' <<< "$findings" > "$RUNNER_TEMP/audit-composer.json"
           count=$(jq length <<< "$findings")
           if [ "$count" -gt 0 ]; then
             {
@@ -176,6 +185,12 @@ jobs:
               echo
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          jq -c --slurpfile lock package-lock.json --argjson ignore "$IGNORE" '
+            def ghsa: .url | capture("(?<id>GHSA-[0-9a-z-]+)").id? // "";
+            map(select(any(.via[]; type == "object" and (ghsa | IN($ignore[].id) | not))))
+            | map({package: .name, severity,
+                installed: ($lock[0].packages["node_modules/" + .name].version // $lock[0].dependencies[.name].version // "?")})
+          ' <<< "$findings" > "$RUNNER_TEMP/audit-npm.json"
           count=$(jq length <<< "$findings")
           if [ "$count" -gt 0 ]; then
             {
@@ -199,89 +214,45 @@ jobs:
           fi
           echo "No moderate or higher vulnerabilities"
 
-      - name: List security PRs waiting to merge
-        id: prs
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
-          prs=$(gh pr list --repo "$REPO" --author app/dependabot --state open --limit 100 \
-            --json number,url,title --jq '.[] | "\(.number) \(.url) \(.title)"')
-
-          list=""
-          count=0
-          while read -r number url title; do
-            [ -z "$number" ] && continue
-            severity=$(bash .pixel-workflows/.github/scripts/dependabot-security-severity.sh "$REPO" "$number")
-            case "$severity" in
-              none|low) continue ;;
-            esac
-            count=$((count + 1))
-            [ "$count" -le 15 ] && list+="• <$url|#$number> $title (*$severity*)"$'\n'
-          done <<< "$prs"
-
-          [ "$count" -gt 15 ] && list+="…and $((count - 15)) more"$'\n'
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          { echo "list<<PIXEL_EOF"; printf '%s' "$list"; echo "PIXEL_EOF"; } >> "$GITHUB_OUTPUT"
-          echo "$count security PRs at medium or higher"
+      # The digest remembers what it reported, so it can tell new and overdue
+      # items from ones already posted.
+      - name: Restore digest state
+        if: ${{ !cancelled() }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .security-digest
+          key: security-digest-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: security-digest-
 
       - name: Send Slack digest
-        if: >-
-          !cancelled() && (steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
-          || steps.prs.outcome == 'failure' || (steps.prs.outputs.count != '' && steps.prs.outputs.count != '0'))
+        id: digest
+        if: ${{ !cancelled() }}
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           REPO: ${{ github.repository }}
           REF: ${{ steps.branch.outputs.ref }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMPOSER: ${{ steps.composer.outcome }}
-          NPM: ${{ steps.npm.outcome }}
-          PRS_OUTCOME: ${{ steps.prs.outcome }}
-          PR_COUNT: ${{ steps.prs.outputs.count }}
-          PR_LIST: ${{ steps.prs.outputs.list }}
+          FINDINGS_DIR: ${{ runner.temp }}
+          COMPOSER_OUTCOME: ${{ steps.composer.outcome }}
+          NPM_OUTCOME: ${{ steps.npm.outcome }}
+          STATE_FILE: .security-digest/state.json
+          SEVERITY_SCRIPT: .pixel-workflows/.github/scripts/dependabot-security-severity.sh
         run: |
-          failed=""
-          [ "$COMPOSER" = "failure" ] && failed="composer"
-          [ "$NPM" = "failure" ] && failed="${failed:+$failed and }npm"
+          mkdir -p .security-digest
+          bash .pixel-workflows/.github/scripts/security-digest.sh
 
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "::error::SLACK_WEBHOOK_URL is not set on this repo, so the security digest was not delivered."
-            exit 1
-          fi
-
-          sections='[]'
-          if [ -n "$failed" ]; then
-            sections=$(jq -c --arg text "*Medium or higher vulnerabilities in $failed packages* on \`$REF\`" \
-              '. + [{type: "section", text: {type: "mrkdwn", text: $text}}]' <<< "$sections")
-          fi
-          if [ "$PRS_OUTCOME" = "failure" ]; then
-            sections=$(jq -c --arg text "*Could not list open security PRs* - check the run log" \
-              '. + [{type: "section", text: {type: "mrkdwn", text: $text}}]' <<< "$sections")
-          elif [ -n "$PR_COUNT" ] && [ "$PR_COUNT" != "0" ]; then
-            sections=$(jq -c --arg text "*$PR_COUNT security PRs to merge* (into the default branch; Pixel Workflows then opens a PR into \`$REF\`)"$'\n'"$PR_LIST" \
-              '. + [{type: "section", text: {type: "mrkdwn", text: $text}}]' <<< "$sections")
-          fi
-
-          payload=$(jq -n \
-            --arg heading ":rotating_light: *Daily security digest* for \`$REPO\`" \
-            --arg url "$RUN_URL" \
-            --argjson sections "$sections" \
-            '{
-              text: $heading,
-              blocks: ([{type: "section", text: {type: "mrkdwn", text: $heading}}] + $sections + [
-                {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View vulnerabilities"}, url: $url}]}
-              ])
-            }')
-
-          status=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SLACK_WEBHOOK_URL" \
-            -H "Content-type: application/json" --data "$payload")
-          [ "$status" = "200" ] || { echo "::error::Slack returned HTTP $status"; exit 1; }
+      - name: Save digest state
+        if: ${{ !cancelled() && hashFiles('.security-digest/state.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .security-digest
+          key: security-digest-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Fail when vulnerabilities were found or PRs could not be listed
         if: >-
           !cancelled() && (steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
-          || steps.prs.outcome == 'failure')
+          || steps.digest.outputs.prs_failed == 'true')
         run: |
           echo "::error::A check above failed. Vulnerable packages are listed on the run summary page."
           exit 1
