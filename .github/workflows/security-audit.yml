@@ -254,6 +254,12 @@ jobs:
         if: >-
           !cancelled() && (steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
           || steps.digest.outputs.prs_failed == 'true')
+        env:
+          COMPOSER: ${{ steps.composer.outcome }}
+          NPM: ${{ steps.npm.outcome }}
+          PRS_FAILED: ${{ steps.digest.outputs.prs_failed }}
         run: |
-          echo "::error::A check above failed. Vulnerable packages are listed on the run summary page."
+          [ "$COMPOSER" = "failure" ] && echo "::error::composer.lock has vulnerable packages, or composer audit could not run. See the run summary."
+          [ "$NPM" = "failure" ] && echo "::error::package-lock.json has vulnerable packages, or npm audit could not run. See the run summary."
+          [ "$PRS_FAILED" = "true" ] && echo "::error::Could not list open Dependabot PRs. See the Send Slack digest step log."
           exit 1
