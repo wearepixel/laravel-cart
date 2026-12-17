@@ -1,7 +1,10 @@
 name: Dependabot Slack Alert
 
+# GitHub blocks pull_request_target on public repos, so the open-source packages
+# use pull_request. Dependabot-triggered runs there only read Dependabot secrets;
+# scripts/setup-oss-slack.sh sets SLACK_WEBHOOK_URL as one.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
 
 permissions:
@@ -12,9 +15,8 @@ jobs:
   notify:
     name: Notify Slack of critical security or major update
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
-      # pull_request_target checks out the base branch, never the PR's code.
       - name: Checkout shared scripts
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
