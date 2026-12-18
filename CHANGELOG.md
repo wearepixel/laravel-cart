@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [3.0.0] - TBD
+### Fixed
+
+- `getSubTotal()`, `getSubTotalWithoutConditions()`, `getPriceWithConditions()` and `getPriceSumWithConditions()` no longer round when `format_numbers` is off
+- `getCalculatedValueForCondition()` returns the right amount for a condition that follows a tax or fee
+- The cart is kept when Laravel issues a new session id, such as at login
+- `Cart::add()` throws `InvalidItemException` for an item with no quantity instead of silently dropping it
+
+## [3.0.0] - 2026-06-13
 
 ### Added
 
