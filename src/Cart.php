@@ -542,7 +542,7 @@ class Cart
                 return $conditionValue;
             }
 
-            $subTotal -= $conditionValue;
+            $subTotal = $condition->applyCondition($subTotal);
         }
 
         return 0;

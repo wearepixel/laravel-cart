@@ -920,6 +920,36 @@ describe('cart level conditions', function () {
         expect($this->cart->getTotal())->toEqual(165.96, 'Cart should have a total of 165.96');
     });
 
+    test('calculates a condition value after an earlier condition that adds to the subtotal', function () {
+        $this->cart->add([
+            'id' => 1,
+            'name' => 'Apple iPhone 15',
+            'price' => 100,
+            'quantity' => 1,
+            'attributes' => [],
+        ]);
+
+        $this->cart->condition(new CartCondition([
+            'name' => 'Tax',
+            'type' => 'tax',
+            'target' => 'subtotal',
+            'value' => '10%',
+            'order' => 1,
+        ]));
+
+        $this->cart->condition(new CartCondition([
+            'name' => 'Promo',
+            'type' => 'discount',
+            'target' => 'subtotal',
+            'value' => '-10%',
+            'order' => 2,
+        ]));
+
+        expect($this->cart->getSubTotal())->toEqual(99.0);
+        expect($this->cart->getCalculatedValueForCondition('Tax'))->toEqual(10.0);
+        expect($this->cart->getCalculatedValueForCondition('Promo'))->toEqual(11.0);
+    });
+
     test('can update calculated condition values', function () {
         $this->cart->add([
             'id' => 1,
