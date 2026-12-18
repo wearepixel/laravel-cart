@@ -26,10 +26,11 @@
     "illuminate/validation": "^11.0|^12.0|^13.0"
   },
   "require-dev": {
-    "mockery/mockery": "^2.0",
+    "mockery/mockery": "^1.6.10",
     "laravel/pint": "^1.21",
     "pestphp/pest": "^4.7",
-    "phpstan/phpstan": "2.2.x-dev"
+    "phpstan/phpstan": "2.2.x-dev",
+    "orchestra/testbench": "^9.0|^10.0|^11.0"
   },
   "autoload": {
     "psr-4": {
