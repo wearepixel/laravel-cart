@@ -6,12 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-19
+
+### Changed
+
+- The cart is keyed by a random value kept in the session instead of the session id. `Cart::getSessionKey()`, the `session_key` in cart events and the database driver's id column now hold that value. Carts saved by earlier versions are moved to it when next loaded
+
 ### Fixed
 
 - `getSubTotal()`, `getSubTotalWithoutConditions()`, `getPriceWithConditions()` and `getPriceSumWithConditions()` no longer round when `format_numbers` is off
 - `getCalculatedValueForCondition()` returns the right amount for a condition that follows a tax or fee
 - The cart is kept when Laravel issues a new session id, such as at login
 - `Cart::add()` throws `InvalidItemException` for an item with no quantity instead of silently dropping it
+
+### Security
+
+- Updated locked development dependencies to clear 52 advisories. Nothing changes for installs of the package
 
 ## [3.0.0] - 2026-06-13
 
