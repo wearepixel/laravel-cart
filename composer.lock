@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b50a665d7d4de51dad142314f4c3f0c0",
+    "content-hash": "e36720006a0a21e81c87058e9b5375e9",
     "packages": [
         {
             "name": "brick/math",
@@ -5925,48 +5925,6 @@
             "published-time": "2025-03-19T14:50:06+00:00"
         },
         {
-            "name": "larapack/dd",
-            "version": "dev-master",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/larapack/dd.git",
-                "reference": "561b5111a13d0094b59b5c81b1572489485fb948"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/larapack/dd/zipball/561b5111a13d0094b59b5c81b1572489485fb948",
-                "reference": "561b5111a13d0094b59b5c81b1572489485fb948",
-                "shasum": ""
-            },
-            "require": {
-                "symfony/var-dumper": "*"
-            },
-            "default-branch": true,
-            "type": "package",
-            "autoload": {
-                "files": [
-                    "src/helper.php"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Mark Topper",
-                    "email": "hi@webman.io"
-                }
-            ],
-            "description": "`dd` is a helper method in Laravel. This package will add the `dd` to your application.",
-            "support": {
-                "issues": "https://github.com/larapack/dd/issues",
-                "source": "https://github.com/larapack/dd/tree/v1.1"
-            },
-            "time": "2016-12-15T09:34:34+00:00",
-            "published-time": "2025-09-06T11:30:04+00:00"
-        },
-        {
             "name": "laravel/pint",
             "version": "v1.33.0",
             "source": {
@@ -8779,7 +8737,6 @@
     "aliases": [],
     "minimum-stability": "dev",
     "stability-flags": {
-        "larapack/dd": 20,
         "phpstan/phpstan": 20
     },
     "prefer-stable": true,
