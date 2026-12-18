@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Wearepixel\Cart;
 
 use Wearepixel\Cart\Exceptions\InvalidConditionException;
@@ -8,271 +10,197 @@ use Wearepixel\Cart\Validators\CartConditionValidator;
 
 class CartCondition
 {
-    private $args;
+    private const VALUE_PATTERN = '/^\s*([+-]?)\s*(\d+)(?:\.(\d+))?\s*(%?)\s*$/';
+
+    private const MAX_PERCENTAGE_DECIMALS = 4;
+
+    private const MAX_PERCENTAGE_DIGITS = 4;
+
+    private const MAX_FIXED_DIGITS = 15;
+
+    private array $args;
+
+    private int $calculatedValue = 0;
 
     /**
-     * the parsed raw value of the condition
-     */
-    private $parsedRawValue = 0;
-
-    /**
-     * @param  array  $args  (name, type, target, value)
+     * @param  array  $args  name, type and value are required. A value is either a fixed amount in
+     *                       minor units ("-500", 500) or a percentage ("-10%", "12.5%").
      *
      * @throws InvalidConditionException
      */
     public function __construct(array $args)
     {
-        $this->args = $args;
-
         if (Helpers::isMultiArray($args)) {
             throw new InvalidConditionException('Multi dimensional array is not supported.');
-        } else {
-            $this->validate($this->args);
         }
+
+        $this->validate($args);
+
+        $this->args = $args;
     }
 
     /**
-     * the target of where the condition is applied.
-     * NOTE: On conditions added to per item bases, target is not needed.
-     *
-     * @return mixed
+     * Item conditions do not need a target.
      */
-    public function getTarget()
+    public function getTarget(): string
     {
-        return (isset($this->args['target'])) ? $this->args['target'] : '';
+        return $this->args['target'] ?? '';
     }
 
-    /**
-     * the name of the condition
-     *
-     * @return mixed
-     */
-    public function getName()
+    public function getName(): string
     {
         return $this->args['name'];
     }
 
-    /**
-     * the type of the condition
-     *
-     * @return mixed
-     */
-    public function getType()
+    public function getType(): string
     {
         return $this->args['type'];
     }
 
-    /**
-     * Get the minimum value of this condition
-     */
-    public function getMinimum(): int|float|null
+    public function getMinimum(): ?int
     {
         return $this->args['minimum'] ?? null;
     }
 
-    /**
-     * Get the maximum value of this condition
-     */
-    public function getMaximum(): int|float|null
+    public function getMaximum(): ?int
     {
         return $this->args['maximum'] ?? null;
     }
 
-    /**
-     * Get the number of items this condition applies to (null = all items)
-     */
     public function getAppliesToQuantity(): ?int
     {
         return isset($this->args['applies_to']) ? (int) $this->args['applies_to'] : null;
     }
 
-    /**
-     * get the additional attributes of a condition
-     *
-     * @return array
-     */
-    public function getAttributes()
+    public function getAttributes(): array
     {
-        return (isset($this->args['attributes'])) ? $this->args['attributes'] : [];
+        return $this->args['attributes'] ?? [];
     }
 
-    /**
-     * the value of this the condition
-     */
-    public function getValue(): int|float|string
+    public function getValue(): int|string
     {
         return $this->args['value'];
     }
 
-    /**
-     * Set the value of this condition
-     */
-    public function setValue($value): void
+    public function setValue(int|string $value): void
     {
+        $this->parseValue($value);
+
         $this->args['value'] = $value;
     }
 
-    /**
-     * Set the order to apply this condition.
-     *
-     * @param  int  $order
-     */
-    public function setOrder($order = 1): void
+    public function setOrder(int $order = 1): void
     {
         $this->args['order'] = $order;
     }
 
-    /**
-     * the order to apply this condition. If no argument order is applied we return 0 as
-     * indicator that no assignment has been made
-     *
-     * @return int
-     */
-    public function getOrder()
+    public function getOrder(): int
     {
         return isset($this->args['order']) && is_numeric($this->args['order']) ? (int) $this->args['order'] : 0;
     }
 
     /**
-     * apply condition to total or subtotal
-     *
-     * @return float
+     * @return int The amount after the condition, never below zero.
      */
-    public function applyCondition($totalOrSubTotalOrPrice)
+    public function applyCondition(int $amount): int
     {
-        return $this->apply($totalOrSubTotalOrPrice, $this->getValue());
-    }
+        $value = $this->parseValue($this->getValue());
 
-    /**
-     * get the calculated value of this condition supplied by the subtotal|price
-     */
-    public function getCalculatedValue($totalOrSubTotalOrPrice = null): int|float
-    {
-        if ($totalOrSubTotalOrPrice) {
-            $this->apply($totalOrSubTotalOrPrice, $this->getValue());
+        $change = $value['percentage']
+            ? Money::percentageOf($amount, $value['magnitude'])
+            : (int) $value['magnitude'];
+
+        if ($value['subtract']) {
+            $change = min($change, $amount);
         }
 
-        return $this->parsedRawValue;
+        $this->calculatedValue = $change;
+
+        return $value['subtract'] ? $amount - $change : $amount + $change;
     }
 
     /**
-     * apply condition
-     *
-     * @return float
+     * The unsigned amount the condition adds or removes, which is never more than there is to remove.
+     * Without an amount, the one from the last calculation.
      */
-    protected function apply($totalOrSubTotalOrPrice, $conditionValue)
+    public function getCalculatedValue(?int $amount = null): int
     {
-        // if value has a percentage sign on it, we will get first
-        // its percentage then we will evaluate again if the value
-        // has a minus or plus sign so we can decide what to do with the
-        // percentage, whether to add or subtract it to the total/subtotal/price
-        // if we can't find any plus/minus sign, we will assume it as plus sign
-        if ($this->valueIsPercentage($conditionValue)) {
-            if ($this->valueIsToBeSubtracted($conditionValue)) {
-                $value = Helpers::normalizePrice($this->cleanValue($conditionValue));
-
-                $this->parsedRawValue = $totalOrSubTotalOrPrice * ($value / 100);
-
-                $result = floatval($totalOrSubTotalOrPrice - $this->parsedRawValue);
-            } elseif ($this->valueIsToBeAdded($conditionValue)) {
-                $value = Helpers::normalizePrice($this->cleanValue($conditionValue));
-
-                $this->parsedRawValue = $totalOrSubTotalOrPrice * ($value / 100);
-
-                $result = floatval($totalOrSubTotalOrPrice + $this->parsedRawValue);
-            } else {
-                $value = Helpers::normalizePrice($conditionValue);
-
-                $this->parsedRawValue = $totalOrSubTotalOrPrice * ($value / 100);
-
-                $result = floatval($totalOrSubTotalOrPrice + $this->parsedRawValue);
-            }
+        if ($amount !== null) {
+            $this->applyCondition($amount);
         }
 
-        // if the value has no percent sign on it, the operation will not be a percentage
-        // next is we will check if it has a minus/plus sign so then we can just deduct it to total/subtotal/price
-        else {
-            if ($this->valueIsToBeSubtracted($conditionValue)) {
-                $this->parsedRawValue = Helpers::normalizePrice($this->cleanValue($conditionValue));
-
-                $result = floatval($totalOrSubTotalOrPrice - $this->parsedRawValue);
-            } elseif ($this->valueIsToBeAdded($conditionValue)) {
-                $this->parsedRawValue = Helpers::normalizePrice($this->cleanValue($conditionValue));
-
-                $result = floatval($totalOrSubTotalOrPrice + $this->parsedRawValue);
-            } else {
-                $this->parsedRawValue = Helpers::normalizePrice($conditionValue);
-
-                $result = floatval($totalOrSubTotalOrPrice + $this->parsedRawValue);
-            }
-        }
-
-        // Do not allow items with negative prices.
-        return $result < 0 ? 0.00 : $result;
-    }
-
-    /**
-     * check if value is a percentage
-     *
-     * @return bool
-     */
-    protected function valueIsPercentage($value)
-    {
-        return preg_match('/%/', $value) == 1;
-    }
-
-    /**
-     * check if value is a subtract
-     *
-     * @return bool
-     */
-    protected function valueIsToBeSubtracted($value)
-    {
-        return preg_match('/\-/', $value) == 1;
-    }
-
-    /**
-     * check if value is to be added
-     *
-     * @return bool
-     */
-    protected function valueIsToBeAdded($value)
-    {
-        return preg_match('/\+/', $value) == 1;
-    }
-
-    /**
-     * removes some arithmetic signs (%,+,-) only
-     *
-     * @return mixed
-     */
-    protected function cleanValue($value)
-    {
-        return str_replace(['%', '-', '+'], '', $value);
-    }
-
-    /**
-     * validates condition arguments
-     *
-     * @throws InvalidConditionException
-     */
-    protected function validate($args)
-    {
-        $rules = [
-            'name' => 'required',
-            'type' => 'required',
-            'value' => 'required',
-        ];
-
-        $validator = CartConditionValidator::make($args, $rules);
-
-        if ($validator->fails()) {
-            throw new InvalidConditionException($validator->messages()->first());
-        }
+        return $this->calculatedValue;
     }
 
     public function toArray(): array
     {
         return $this->args;
+    }
+
+    /**
+     * @throws InvalidConditionException
+     */
+    protected function validate(array $args): void
+    {
+        $validator = CartConditionValidator::make($args, [
+            'name' => 'required',
+            'type' => 'required',
+            'value' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            throw new InvalidConditionException($validator->messages()->first());
+        }
+
+        $this->parseValue($args['value']);
+
+        foreach (['minimum', 'maximum'] as $limit) {
+            if (isset($args[$limit]) && ! is_int($args[$limit])) {
+                throw new InvalidConditionException("The {$limit} must be an integer in minor units, such as 5000 for 50.00.");
+            }
+        }
+    }
+
+    /**
+     * @return array{percentage: bool, subtract: bool, magnitude: string}
+     *
+     * @throws InvalidConditionException
+     */
+    private function parseValue(mixed $value): array
+    {
+        $isIntegerOrString = is_int($value) || is_string($value);
+
+        if (! $isIntegerOrString || preg_match(self::VALUE_PATTERN, (string) $value, $matches) !== 1) {
+            throw new InvalidConditionException(
+                'The condition value ['.(is_scalar($value) ? $value : gettype($value)).'] is not valid. '
+                .'Use an integer in minor units such as -500, or a percentage such as "-10%".'
+            );
+        }
+
+        [, $sign, $whole, $fraction, $percent] = $matches;
+
+        $isPercentage = $percent === '%';
+
+        if (! $isPercentage && $fraction !== '') {
+            throw new InvalidConditionException(
+                "The condition value [{$value}] is not valid. A fixed amount is an integer in minor units, such as -500 for 5.00 off."
+            );
+        }
+
+        if (strlen($fraction) > self::MAX_PERCENTAGE_DECIMALS) {
+            throw new InvalidConditionException(
+                "The condition value [{$value}] is not valid. A percentage has at most ".self::MAX_PERCENTAGE_DECIMALS.' decimal places.'
+            );
+        }
+
+        if (strlen($whole) > ($isPercentage ? self::MAX_PERCENTAGE_DIGITS : self::MAX_FIXED_DIGITS)) {
+            throw new InvalidConditionException("The condition value [{$value}] is not valid. It is too large.");
+        }
+
+        return [
+            'percentage' => $isPercentage,
+            'subtract' => $sign === '-',
+            'magnitude' => $fraction === '' ? $whole : "{$whole}.{$fraction}",
+        ];
     }
 }

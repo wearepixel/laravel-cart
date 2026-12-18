@@ -14,8 +14,8 @@ class ShareCartWithInertia
 
         return [
             'items' => $cart->getContent()->toArray(),
-            'subtotal' => (float) $cart->getSubTotal(false),
-            'total' => (float) $cart->getTotal(),
+            'subtotal' => $cart->getSubTotal(),
+            'total' => $cart->getTotal(),
             'count' => (int) $cart->getTotalQuantity(),
         ];
     }

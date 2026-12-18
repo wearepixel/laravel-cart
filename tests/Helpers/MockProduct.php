@@ -33,7 +33,7 @@ class MockProduct extends ModelIdentifier
      * @param  string  $name
      * @param  float  $price
      */
-    public function __construct($id = 455, $name = 'Sample Item', $price = 100.99, $weight = 0)
+    public function __construct($id = 455, $name = 'Sample Item', $price = 10099, $weight = 0)
     {
         $this->id = $id;
         $this->name = $name;

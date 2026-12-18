@@ -65,7 +65,7 @@ describe('TaxRule', function () {
         {
             protected string $name = 'Luxury Tax';
             protected string $value = '15%';
-            protected ?float $minimum = 500.0;
+            protected ?int $minimum = 50000;
 
             public function isApplicable(): bool
             {
@@ -73,6 +73,6 @@ describe('TaxRule', function () {
             }
         };
 
-        expect($tax->toCondition()->getMinimum())->toBe(500.0);
+        expect($tax->toCondition()->getMinimum())->toBe(50000);
     });
 });

@@ -10,9 +10,9 @@ trait HasCart
 {
     public array $cartItems = [];
 
-    public float $cartTotal = 0.0;
+    public int $cartTotal = 0;
 
-    public float $cartSubTotal = 0.0;
+    public int $cartSubTotal = 0;
 
     public int $cartCount = 0;
 
@@ -26,15 +26,15 @@ trait HasCart
         $cart = $this->getCart();
 
         $this->cartItems = $cart->getContent()->toArray();
-        $this->cartSubTotal = (float) $cart->getSubTotal(false);
-        $this->cartTotal = (float) $cart->getTotal();
+        $this->cartSubTotal = $cart->getSubTotal();
+        $this->cartTotal = $cart->getTotal();
         $this->cartCount = (int) $cart->getTotalQuantity();
     }
 
     public function cartAdd(
         int|string $id,
         string $name,
-        float $price,
+        int $price,
         int $quantity = 1,
         array $attributes = [],
     ): void {

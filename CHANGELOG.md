@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
+
+### Changed
+
+- **Breaking:** every amount is an integer in minor units, such as cents. Prices, fixed condition values, `minimum` and `maximum` are integers, and totals are returned as integers
+- **Breaking:** a percentage is rounded half away from zero when each condition is applied, not once at the end
+- **Breaking:** an item with a float, string or missing price is rejected with `InvalidItemException`
+- **Breaking:** requires PHP 8.4 and Laravel 12 or 13
+
+- **Breaking:** carts saved by 3.x are not read, because their amounts are floats
+- **Breaking:** `Cart::update()` rejects a quantity below 0.1 and an item condition that is not valid
+- A whole quantity is stored as an integer
+
+- **Breaking:** cart items are typed, read-only `CartItem` objects. `ItemCollection`, array access on items and `Cart::removeInvalidItems()` are gone
+- **Breaking:** `Cart::update()` rejects a field an item does not have
+
+### Removed
+
+- **Breaking:** the `format_numbers`, `decimals` and `round_mode` config keys and the `$formatted` argument of the amount methods
+- **Breaking:** `Cart::setConfig()` and the config argument of the `Cart` constructor
+
+### Fixed
+
+- `getCalculatedValueForCondition()` returns the amount the condition changed the cart by. It ignored item conditions, `minimum`, `maximum` and the condition's target
+- `getConditions(active: true)` returns the conditions the totals used
+- A condition with `applies_to` charges for the part of a unit left over in a fractional quantity
+
 ## [3.1.0] - 2026-12-19
 
 ### Changed
