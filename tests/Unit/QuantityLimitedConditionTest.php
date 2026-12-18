@@ -12,8 +12,7 @@ beforeEach(function () {
     $this->cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigConditionsMock.php')
+        'cart'
     );
 });
 
@@ -32,15 +31,15 @@ describe('quantity-limited item conditions', function () {
         $this->cart->add([
             'id' => 1,
             'name' => 'Widget',
-            'price' => 50.00,
+            'price' => 5000,
             'quantity' => 2,
             'attributes' => [],
             'conditions' => $discount,
         ]);
 
         // Without applies_to: 50*0.95 * 2 = 95
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(95.00);
-        expect($this->cart->getSubTotal())->toEqual(95.00);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(9500);
+        expect($this->cart->getSubTotal())->toEqual(9500);
     });
 
     test('condition with applies_to only discounts that many items', function () {
@@ -54,15 +53,15 @@ describe('quantity-limited item conditions', function () {
         $this->cart->add([
             'id' => 1,
             'name' => 'Widget',
-            'price' => 50.00,
+            'price' => 5000,
             'quantity' => 2,
             'attributes' => [],
             'conditions' => $discount,
         ]);
 
         // applies_to: 1 → (50*0.95) + 50 = 97.5
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(97.50);
-        expect($this->cart->getSubTotal())->toEqual(97.50);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(9750);
+        expect($this->cart->getSubTotal())->toEqual(9750);
     });
 
     test('applies_to greater than or equal to quantity discounts all items', function () {
@@ -76,14 +75,14 @@ describe('quantity-limited item conditions', function () {
         $this->cart->add([
             'id' => 1,
             'name' => 'Widget',
-            'price' => 50.00,
+            'price' => 5000,
             'quantity' => 2,
             'attributes' => [],
             'conditions' => $discount,
         ]);
 
         // applies_to 5 >= qty 2, so all items discounted: 50*0.95 * 2 = 95
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(95.00);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(9500);
     });
 
     test('applies_to of zero means condition does not apply to any item', function () {
@@ -97,14 +96,14 @@ describe('quantity-limited item conditions', function () {
         $this->cart->add([
             'id' => 1,
             'name' => 'Widget',
-            'price' => 50.00,
+            'price' => 5000,
             'quantity' => 2,
             'attributes' => [],
             'conditions' => $discount,
         ]);
 
         // applies_to 0: no items discounted → 50 * 2 = 100
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(100.00);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(10000);
     });
 
     test('multiple conditions where only one has applies_to', function () {
@@ -124,7 +123,7 @@ describe('quantity-limited item conditions', function () {
         $this->cart->add([
             'id' => 1,
             'name' => 'Widget',
-            'price' => 100.00,
+            'price' => 10000,
             'quantity' => 2,
             'attributes' => [],
             'conditions' => [$limitedDiscount, $globalDiscount],
@@ -133,7 +132,7 @@ describe('quantity-limited item conditions', function () {
         // Item 1: 100 * 0.90 * 0.95 = 85.50
         // Item 2: 100 * 0.95 = 95.00 (only global applies)
         // Total: 180.50
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(180.50);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(18050);
     });
 
     test('getAppliesToQuantity returns null when not set', function () {

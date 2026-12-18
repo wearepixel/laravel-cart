@@ -19,8 +19,7 @@ function makeCart(): Cart
     return new Cart(
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
-        'cart',
-        require __DIR__.'/../Helpers/ConfigMock.php',
+        'cart'
     );
 }
 
@@ -60,7 +59,7 @@ class TestTax extends TaxRule
 class TestShipping extends ShippingRate
 {
     protected string $name = 'Flat Rate';
-    protected string $value = '+10';
+    protected string $value = '+1000';
 
     public function isApplicable(): bool
     {
@@ -70,7 +69,7 @@ class TestShipping extends ShippingRate
 
 beforeEach(function () {
     $this->cart = makeCart();
-    $this->cart->add(1, 'Widget', 100.00, 1);
+    $this->cart->add(1, 'Widget', 10000, 1);
 });
 
 afterEach(fn () => Mockery::close());
@@ -80,7 +79,7 @@ describe('Cart first-class objects', function () {
         $this->cart->coupon(new TestCoupon);
 
         expect($this->cart->getCondition('SAVE10'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getSubTotal())->toEqual(90.00);
+        expect($this->cart->getSubTotal())->toEqual(9000);
     });
 
     test('Cart::coupon() throws when coupon is invalid', function () {
@@ -92,14 +91,14 @@ describe('Cart first-class objects', function () {
         $this->cart->tax(new TestTax);
 
         expect($this->cart->getCondition('GST'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getSubTotal())->toEqual(110.00);
+        expect($this->cart->getSubTotal())->toEqual(11000);
     });
 
     test('Cart::shipping() applies condition from a ShippingRate instance', function () {
         $this->cart->shipping(new TestShipping);
 
         expect($this->cart->getCondition('Flat Rate'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getTotal())->toEqual(110.00);
+        expect($this->cart->getTotal())->toEqual(11000);
     });
 
     test('raw Cart::condition() still works alongside first-class objects', function () {
@@ -107,7 +106,7 @@ describe('Cart first-class objects', function () {
         $this->cart->condition(new CartCondition([
             'name' => 'Manual Discount',
             'type' => 'discount',
-            'value' => '-5',
+            'value' => '-500',
             'target' => 'subtotal',
         ]));
 

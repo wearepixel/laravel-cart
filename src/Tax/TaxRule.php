@@ -16,9 +16,9 @@ abstract class TaxRule implements CartConditionable
 
     protected string $target = 'subtotal';
 
-    protected ?float $minimum = null;
+    protected ?int $minimum = null;
 
-    protected ?float $maximum = null;
+    protected ?int $maximum = null;
 
     abstract public function isApplicable(): bool;
 

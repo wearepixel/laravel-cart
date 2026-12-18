@@ -16,7 +16,7 @@ class CartFactory
     {
         $start = $this->cart->getContent()->count() + 1;
         for ($i = $start; $i < $start + $count; $i++) {
-            $this->cart->add($i, "Test Item {$i}", 10.00, 1);
+            $this->cart->add($i, "Test Item {$i}", 1000, 1);
         }
 
         return $this;

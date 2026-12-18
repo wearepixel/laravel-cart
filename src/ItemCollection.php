@@ -1,14 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Wearepixel\Cart;
 
 use Illuminate\Support\Collection;
-use Wearepixel\Cart\Helpers\Helpers;
 
 /**
  * @property mixed $id
  * @property string $name
- * @property float|int $price
+ * @property int $price Unit price in minor units.
  * @property int|float $quantity
  * @property array<string, mixed> $attributes
  * @property mixed $conditions
@@ -16,30 +17,11 @@ use Wearepixel\Cart\Helpers\Helpers;
 class ItemCollection extends Collection
 {
     /**
-     * Sets the config parameters.
+     * The line total before conditions.
      */
-    protected $config;
-
-    /**
-     * ItemCollection constructor.
-     *
-     * @param  array|mixed  $items
-     */
-    public function __construct($items, $config = [])
+    public function getPriceSum(): int
     {
-        parent::__construct($items);
-
-        $this->config = $config;
-    }
-
-    /**
-     * get the sum of price
-     *
-     * @return mixed|null
-     */
-    public function getPriceSum()
-    {
-        return Helpers::formatValue($this->price * $this->quantity, $this->config['format_numbers'], $this->config);
+        return Money::multiply($this->price, $this->quantity);
     }
 
     public function __get($name)
@@ -131,68 +113,73 @@ class ItemCollection extends Collection
     }
 
     /**
-     * get the single price in which conditions are already applied
-     *
-     * @param  bool  $formatted
-     * @return mixed|null
+     * The unit price after the item's conditions.
      */
-    public function getPriceWithConditions($formatted = true)
+    public function getPriceWithConditions(): int
     {
-        $originalPrice = $this->price;
+        $price = $this->price;
 
-        $newPrice = 0.00;
-        $processed = 0;
-
-        if ($this->hasConditions()) {
-            if (is_array($this->getConditions())) {
-                foreach ($this->getConditions() as $condition) {
-                    ($processed > 0) ? $toBeCalculated = $newPrice : $toBeCalculated = $originalPrice;
-                    $newPrice = $condition->applyCondition($toBeCalculated);
-                    $processed++;
-                }
-            } else {
-                $newPrice = $this->getConditions()->applyCondition($originalPrice);
-            }
-
-            return Helpers::formatValue($newPrice, $formatted, $this->config);
+        foreach ($this->conditionList() as $condition) {
+            $price = $condition->applyCondition($price);
         }
 
-        return Helpers::formatValue($originalPrice, $formatted, $this->config);
+        return $price;
     }
 
     /**
-     * get the sum of price in which conditions are already applied
-     *
-     * @param  bool  $formatted
-     * @return mixed|null
+     * The line total after the item's conditions.
      */
-    public function getPriceSumWithConditions($formatted = true)
+    public function getPriceSumWithConditions(): int
     {
-        $conditions = $this->hasConditions() ? $this->getConditions() : [];
-        $conditions = is_array($conditions) ? $conditions : [$conditions];
+        $conditions = $this->conditionList();
 
-        $hasLimit = collect($conditions)->some(fn ($c) => $c->getAppliesToQuantity() !== null);
+        $hasLimit = array_any($conditions, fn (CartCondition $c) => $c->getAppliesToQuantity() !== null);
 
         if (! $hasLimit) {
-            return Helpers::formatValue($this->getPriceWithConditions(false) * $this->quantity, $formatted, $this->config);
+            return Money::multiply($this->getPriceWithConditions(), $this->quantity);
         }
 
-        $total = 0.0;
+        $wholeUnits = (int) floor($this->quantity);
+        $total = 0;
 
-        for ($i = 1; $i <= $this->quantity; $i++) {
-            $price = $this->price;
+        for ($unit = 1; $unit <= $wholeUnits; $unit++) {
+            $total += $this->priceOfUnit($unit, $conditions);
+        }
 
-            foreach ($conditions as $condition) {
-                $limit = $condition->getAppliesToQuantity();
+        $partOfUnit = $this->quantity - $wholeUnits;
 
-                if ($limit === null || $i <= $limit) {
-                    $price = $condition->applyCondition($price);
-                }
+        if ($partOfUnit > 0) {
+            $total += Money::multiply($this->priceOfUnit($wholeUnits + 1, $conditions), $partOfUnit);
+        }
+
+        return $total;
+    }
+
+    /**
+     * @param  list<CartCondition>  $conditions
+     */
+    private function priceOfUnit(int $unit, array $conditions): int
+    {
+        $price = $this->price;
+
+        foreach ($conditions as $condition) {
+            $limit = $condition->getAppliesToQuantity();
+
+            if ($limit === null || $unit <= $limit) {
+                $price = $condition->applyCondition($price);
             }
-
-            $total += $price;
         }
 
-        return Helpers::formatValue($total, $formatted, $this->config);
+        return $price;
+    }
+
+    /**
+     * @return list<CartCondition>
+     */
+    private function conditionList(): array
+    {
+        $conditions = $this->getConditions();
+
+        return is_array($conditions) ? array_values($conditions) : [$conditions];
     }
 }

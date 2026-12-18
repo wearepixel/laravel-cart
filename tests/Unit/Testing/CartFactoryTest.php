@@ -15,8 +15,7 @@ function makeCartForFactory(): Cart
     return new Cart(
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
-        'cart',
-        require __DIR__.'/../../Helpers/ConfigMock.php',
+        'cart'
     );
 }
 
