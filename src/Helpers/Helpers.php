@@ -66,7 +66,7 @@ class Helpers
             return 0;
         }
 
-        if ($formatNumber || $config['format_numbers']) {
+        if ($config['format_numbers']) {
             return round($value, $config['decimals'], self::roundMode($config));
         } else {
             return floatval($value);
