@@ -1,36 +1,65 @@
-<a name="top"></a>
-[![Laravel Cart](./docs/laravel-cart.png)](https://joelmale.com)
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/wearepixel/laravel-cart.svg?style=flat-square)](https://packagist.org/packages/wearepixel/laravel-cart)
-[![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/wearepixel/laravel-cart/tests.yml?branch=master&label=Tests)](https://github.com/wearepixel/laravel-cart/actions?query=workflow%3ATests+branch%3Amaster)
-[![Total Downloads](https://img.shields.io/packagist/dt/wearepixel/laravel-cart.svg?style=flat-square)](https://packagist.org/packages/wearepixel/laravel-cart)
-[![GitHub last commit](https://img.shields.io/github/last-commit/wearepixel/laravel-cart)](#)
-[![License](https://poser.pugx.org/wearepixel/laravel-cart/license.svg)](https://packagist.org/packages/wearepixel/laravel-cart)
-[![Free](https://img.shields.io/badge/free_for_non_commercial_use-brightgreen)](#-license)
+[![Laravel Cart](.github/banner.png)](https://wearepixel.com.au/docs/laravel-cart)
 
-A Cart Implementation for Laravel. To learn all about it, head over to the [extensive documentation](https://wearepixel.com.au/docs/laravel-cart/v3/introduction).
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/wearepixel/laravel-cart.svg)](https://packagist.org/packages/wearepixel/laravel-cart)
+[![Tests](https://img.shields.io/github/actions/workflow/status/wearepixel/laravel-cart/tests.yml?branch=master&label=tests)](https://github.com/wearepixel/laravel-cart/actions/workflows/tests.yml)
+[![PHP Version](https://img.shields.io/packagist/php-v/wearepixel/laravel-cart.svg)](https://packagist.org/packages/wearepixel/laravel-cart)
+[![Total Downloads](https://img.shields.io/packagist/dt/wearepixel/laravel-cart.svg)](https://packagist.org/packages/wearepixel/laravel-cart)
+[![License](https://img.shields.io/packagist/l/wearepixel/laravel-cart.svg)](https://packagist.org/packages/wearepixel/laravel-cart)
 
-Supported Laravel Versions: 11, 12, and 13.
+A shopping cart for Laravel with item and cart conditions, coupons, tax rules, shipping rates and session, database or Redis storage. Full documentation is at [wearepixel.com.au/docs/laravel-cart](https://wearepixel.com.au/docs/laravel-cart).
 
-For Laravel 10.0 and below, please use version [1.0](https://github.com/wearepixel/laravel-cart/releases/tag/1.0.12)
+## Requirements
 
-> **Upgrading from v2?** See the [Upgrade Guide](https://wearepixel.com.au/docs/laravel-cart/v3/upgrade-guide) for breaking changes and recommended v3 patterns.
+- PHP 8.3+
+- Laravel 11, 12 or 13
+
+For Laravel 10 and below, use [version 1](https://github.com/wearepixel/laravel-cart/releases/tag/1.0.12).
 
 ## Installation
-
-Install the package through [Composer](http://getcomposer.org/).
 
 ```bash
 composer require wearepixel/laravel-cart
 ```
 
-## Documentation
+## Usage
 
-Full documentation, including configuration, usage, conditions, storage drivers, testing, and the v2 upgrade guide, is available at [wearepixel.com.au/docs/laravel-cart](https://wearepixel.com.au/docs/laravel-cart/v3/introduction).
+```php
+use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Facades\CartFacade as Cart;
 
-## 🫡 Credits
+Cart::add(455, 'Sample Item', 100.00, 2, ['size' => 'L']);
 
-This package was orignally created by [darryldecode](https://github.com/darryldecode) but has since seen almost no updates. I have decided to take the old package and transform it into a new package with new features and updates.
+Cart::condition(new CartCondition([
+    'name'   => 'GST',
+    'type'   => 'tax',
+    'target' => 'subtotal',
+    'value'  => '10%',
+]));
 
-## 📓 License
+Cart::getSubTotal(); // 220.0
+Cart::getTotal();    // 220.0
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+Cart::update(455, ['quantity' => 1]); // adds 1, so the quantity is now 3
+Cart::remove(455);
+Cart::clear();
+```
+
+The docs cover [conditions](https://wearepixel.com.au/docs/laravel-cart/v3/conditions), [storage drivers](https://wearepixel.com.au/docs/laravel-cart/v3/storage-drivers), [coupons, tax rules and shipping rates](https://wearepixel.com.au/docs/laravel-cart/v3/first-class-objects), [testing](https://wearepixel.com.au/docs/laravel-cart/v3/testing) and [Livewire and Inertia](https://wearepixel.com.au/docs/laravel-cart/v3/livewire-inertia).
+
+## Upgrading from 2.x
+
+See the [upgrade guide](https://wearepixel.com.au/docs/laravel-cart/v3/upgrade-guide).
+
+## Testing
+
+```bash
+vendor/bin/pest
+```
+
+## Credits
+
+This package was originally created by [darryldecode](https://github.com/darryldecode) and has since been rebuilt with new features and updates.
+
+## License
+
+MIT. See the [license file](LICENSE.md).
