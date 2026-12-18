@@ -1,5 +1,77 @@
 # Upgrade Guide
 
+## v3.x to v4.0
+
+Version 4 is in development on the `4.x` branch. This section grows as changes land.
+
+### Requirements
+
+PHP 8.4 or later and Laravel 12 or 13. Laravel 11 and PHP 8.3 stay on 3.x.
+
+### Amounts are integers in minor units
+
+Every amount the cart takes or returns is now an integer in the currency's minor unit, such as cents. There are no floats and no rounding settings.
+
+**Before:**
+
+```php
+Cart::add(455, 'Sample Item', 100.99, 2);
+
+Cart::getSubTotal(); // 201.98
+```
+
+**After:**
+
+```php
+Cart::add(455, 'Sample Item', 10099, 2);
+
+Cart::getSubTotal(); // 20198
+```
+
+What to change:
+
+- **Prices.** Pass integers to `Cart::add()` and `Cart::update()`. A float, a string or a missing price throws `InvalidItemException`, so a price that was not converted fails loudly instead of being read as cents.
+- **Fixed condition values.** `'-5'` meant 5.00 off and now means 0.05 off. Write `'-500'`. A decimal such as `'-5.00'` throws `InvalidConditionException`. Percentages are unchanged, with up to four decimal places.
+- **Condition `minimum` and `maximum`.** Integers in minor units.
+- **Coupon, tax rule and shipping rate classes.** `$minimum` and `$maximum` are typed `?int`, and a fixed `$value` is in minor units.
+- **Displaying amounts.** Format when you display, for example `Number::currency($total / 100, 'AUD')`.
+- **Livewire.** `$cartTotal` and `$cartSubTotal` on the `HasCart` trait are integers.
+- **Test assertions.** `assertSubTotal()` and `assertTotal()` take integers and compare exactly.
+
+### Rounding
+
+A percentage is rounded to a whole minor unit when it is applied, half away from zero. Each condition therefore has a whole amount, and those amounts add up to the total.
+
+With several percentage conditions a total can differ by a minor unit from 3.x, which rounded once at the end. A 137.24 cart with a 10% tax and then a 1.99% surcharge was 153.97 and is now 153.96: 137.24 + 13.72 + 3.00.
+
+### Removed
+
+- The `format_numbers`, `decimals` and `round_mode` config keys, and the `LARAVEL_CART_FORMAT_VALUES`, `LARAVEL_CART_DECIMALS` and `LARAVEL_CART_ROUND_MODE` environment variables. Delete them from `config/cart.php`.
+- The `$formatted` argument of `getSubTotal()`, `getSubTotalWithoutConditions()`, `getPriceWithConditions()` and `getPriceSumWithConditions()`.
+- `Cart::setConfig()`, and the config argument of the `Cart` constructor: `new Cart($driver, $events, 'cart')`.
+
+### Carts saved by 3.x
+
+Carts saved by 3.x hold float amounts, so 4.0 does not read them. Every visitor starts with an empty cart after the upgrade, and the old session data and database rows are left where they are for you to delete.
+
+This does not cover carts you key yourself with `Cart::setSessionKey()`, for example by user id. Clear those before upgrading, or convert them: for a currency with two decimal places, multiply each stored price and fixed condition value by 100. Left alone, a stored item with a float price is dropped when the cart loads, a fixed condition value such as `-5` is read as 0.05 off, and one such as `-5.50` throws `InvalidConditionException`.
+
+### Quantities
+
+- A quantity below 0.1 throws `InvalidItemException` from `Cart::update()` as well as `Cart::add()`. In 3.x, `update()` accepted zero and negative quantities, which gave negative totals.
+- A whole quantity is stored as an integer. In 3.x, updating a quantity turned it into a float.
+
+### Item conditions
+
+- A percentage on an item is applied to the unit price and rounded, then multiplied by the quantity, so the discounted unit price times the quantity is always the line total. For very small prices this differs from 3.x: a 0.05 item at 10% off, quantity 100, is 4.00 rather than 4.50.
+- Item conditions are validated when they are set through `Cart::update()`, and are stored as a list. After `removeItemCondition()` the remaining conditions are reindexed from 0.
+- A condition with `applies_to` now charges for the part of a unit left over in a fractional quantity. In 3.x that part was free.
+- `getConditions(active: true)` returns the conditions the totals actually used.
+
+### `getCalculatedValueForCondition()`
+
+It now returns the amount the condition actually changed the cart by. In 3.x it could disagree with the totals: it ignored item conditions, `minimum` and `maximum`, and whether the condition targeted the subtotal or the total. A condition that does not apply returns 0, and a discount larger than the amount returns only what it removed.
+
 ## v2.x to v3.0
 
 ### Breaking changes

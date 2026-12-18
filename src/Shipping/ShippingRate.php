@@ -16,9 +16,9 @@ abstract class ShippingRate implements CartConditionable
 
     protected string $target = 'total';
 
-    protected ?float $minimum = null;
+    protected ?int $minimum = null;
 
-    protected ?float $maximum = null;
+    protected ?int $maximum = null;
 
     abstract public function isApplicable(): bool;
 

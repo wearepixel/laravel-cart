@@ -11,15 +11,13 @@ beforeEach(function () {
     $this->cart1 = new Cart(
         new SessionDriver(new SessionMock, 'uniquesessionkey123'),
         $events,
-        'shopping',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'shopping'
     );
 
     $this->cart2 = new Cart(
         new SessionDriver(new SessionMock, 'uniquesessionkey456'),
         $events,
-        'wishlist',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'wishlist'
     );
 });
 
@@ -33,21 +31,21 @@ test('cart multiple instances', function () {
         [
             'id' => 456,
             'name' => 'Sample Item 1',
-            'price' => 67.99,
+            'price' => 6799,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 568,
             'name' => 'Sample Item 2',
-            'price' => 69.25,
+            'price' => 6925,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 856,
             'name' => 'Sample Item 3',
-            'price' => 50.25,
+            'price' => 5025,
             'quantity' => 4,
             'attributes' => [],
         ],
@@ -64,7 +62,7 @@ test('cart multiple instances', function () {
         [
             'id' => 456,
             'name' => 'Sample Item 1',
-            'price' => 67.99,
+            'price' => 6799,
             'quantity' => 4,
             'attributes' => [],
         ],

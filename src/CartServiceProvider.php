@@ -39,11 +39,7 @@ class CartServiceProvider extends ServiceProvider
         $this->app->singleton('cart.manager', fn ($app) => new CartManager($app));
 
         $this->app->singleton('cart', function ($app) {
-            $config = config('cart');
-            $events = $app['events'];
-            $driver = $app['cart.manager']->driver();
-
-            return new Cart($driver, $events, 'cart', $config);
+            return new Cart($app['cart.manager']->driver(), $app['events'], 'cart');
         });
     }
 

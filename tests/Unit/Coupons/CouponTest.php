@@ -60,7 +60,7 @@ describe('Coupon', function () {
         {
             protected string $code = 'BIG10';
             protected string $value = '-10%';
-            protected ?float $minimum = 100.0;
+            protected ?int $minimum = 10000;
 
             public function isValid(): bool
             {
@@ -68,7 +68,7 @@ describe('Coupon', function () {
             }
         };
 
-        expect($coupon->toCondition()->getMinimum())->toBe(100.0);
+        expect($coupon->toCondition()->getMinimum())->toBe(10000);
     });
 
     test('isValid() returning false causes toCondition() to throw', function () {

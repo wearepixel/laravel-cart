@@ -29,23 +29,23 @@ afterEach(function () {
 
 describe('database cart', function () {
     test('can add an item', function () {
-        $this->cart->add(1, 'Sample Item', 100.99, 2, []);
+        $this->cart->add(1, 'Sample Item', 10099, 2, []);
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
         expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(100.99, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
 
         expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
     });
 
     test('can add and remove an item', function () {
-        $this->cart->add(1, 'Sample Item', 100.99, 2, []);
+        $this->cart->add(1, 'Sample Item', 10099, 2, []);
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
         expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(100.99, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
 
         expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
 
@@ -68,7 +68,7 @@ describe('database cart', function () {
         $item = [
             'id' => 1,
             'name' => 'Chicken Curry',
-            'price' => 18.95,
+            'price' => 1895,
             'quantity' => 1,
             'attributes' => [],
             'conditions' => $saleCondition,
@@ -76,10 +76,10 @@ describe('database cart', function () {
 
         $this->cart->add($item);
 
-        expect($this->cart->get(1)->getPriceSum())->toEqual(18.95);
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(18);
-        expect($this->cart->getSubTotal())->toEqual(18, 'Cart should have subtotal of 18');
-        expect($this->cart->getTotal())->toEqual(18, 'Cart should have total of 18');
+        expect($this->cart->get(1)->getPriceSum())->toEqual(1895);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(1800);
+        expect($this->cart->getSubTotal())->toEqual(1800, 'Cart should have subtotal of 18');
+        expect($this->cart->getTotal())->toEqual(1800, 'Cart should have total of 18');
     });
 
     test('can add an item with multiple item level conditions', function () {
@@ -98,7 +98,7 @@ describe('database cart', function () {
         $item = [
             'id' => 1,
             'name' => 'Chicken Curry',
-            'price' => 18.95,
+            'price' => 1895,
             'quantity' => 1,
             'attributes' => [],
             'conditions' => [$saleCondition, $gstCondition],
@@ -106,10 +106,10 @@ describe('database cart', function () {
 
         $this->cart->add($item);
 
-        expect($this->cart->get(1)->getPriceSum())->toEqual(18.95);
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(18.45);
-        expect($this->cart->getSubTotal())->toEqual(18.45, 'Cart should have subtotal of 18.45');
-        expect($this->cart->getTotal())->toEqual(18.45, 'Cart should have total of 18.45');
+        expect($this->cart->get(1)->getPriceSum())->toEqual(1895);
+        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(1845);
+        expect($this->cart->getSubTotal())->toEqual(1845, 'Cart should have subtotal of 18.45');
+        expect($this->cart->getTotal())->toEqual(1845, 'Cart should have total of 18.45');
     });
 
     test('cart-level conditions survive database round-trip', function () {
@@ -145,12 +145,12 @@ describe('database cart', function () {
     });
 
     test('can clear a simple cart', function () {
-        $this->cart->add(1, 'Sample Item', 100.99, 2, []);
+        $this->cart->add(1, 'Sample Item', 10099, 2, []);
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
         expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(100.99, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
         expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
 
         $this->cart->clear();
@@ -168,7 +168,7 @@ describe('database cart', function () {
             'value' => '-10%',
         ]);
 
-        $this->cart->add(1, 'Sample Item', 100.99, 2, []);
+        $this->cart->add(1, 'Sample Item', 10099, 2, []);
         $this->cart->condition($condition);
 
         $this->cart->clear();

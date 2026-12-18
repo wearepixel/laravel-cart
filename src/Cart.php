@@ -10,6 +10,7 @@ use PHPUnit\Framework\Assert;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 use Wearepixel\Cart\Drivers\NullDriver;
+use Wearepixel\Cart\Exceptions\InvalidConditionException;
 use Wearepixel\Cart\Exceptions\InvalidItemException;
 use Wearepixel\Cart\Exceptions\UnknownModelException;
 use Wearepixel\Cart\Helpers\Helpers;
@@ -20,22 +21,21 @@ use Wearepixel\Cart\Validators\CartItemValidator;
 
 class Cart
 {
+    private const MINIMUM_QUANTITY = 0.1;
+
     protected CartDriver $driver;
 
     protected Dispatcher $events;
 
     protected string $instanceName;
 
-    protected array $config;
-
     protected mixed $currentItemId;
 
-    public function __construct(CartDriver $driver, Dispatcher $events, string $instanceName, array $config)
+    public function __construct(CartDriver $driver, Dispatcher $events, string $instanceName)
     {
         $this->driver = $driver;
         $this->events = $events;
         $this->instanceName = $instanceName;
-        $this->config = $config;
         $this->currentItemId = null;
 
         $this->fireEvent('Created');
@@ -43,9 +43,7 @@ class Cart
 
     public static function extend(string $name, Closure $resolver): void
     {
-        app('cart.manager')->extend($name, fn ($app) => $app['cart.manager']->driverForSession(
-            fn (string $sessionKey) => $resolver($sessionKey, config('cart'))
-        ));
+        app('cart.manager')->extend($name, fn ($app) => $resolver($app['cart.manager']->sessionKey(), config('cart')));
     }
 
     public function getDriver(): CartDriver
@@ -90,22 +88,20 @@ class Cart
         );
     }
 
-    public function assertSubTotal(float $amount): void
+    public function assertSubTotal(int $amount): void
     {
-        Assert::assertEqualsWithDelta(
+        Assert::assertSame(
             $amount,
-            (float) $this->getSubTotal(false),
-            0.0001,
+            $this->getSubTotal(),
             "Failed asserting that cart subtotal is [{$amount}]."
         );
     }
 
-    public function assertTotal(float $amount): void
+    public function assertTotal(int $amount): void
     {
-        Assert::assertEqualsWithDelta(
+        Assert::assertSame(
             $amount,
-            (float) $this->getTotal(),
-            0.0001,
+            $this->getTotal(),
             "Failed asserting that cart total is [{$amount}]."
         );
     }
@@ -159,10 +155,15 @@ class Cart
         return $this->getContent()->has($itemId);
     }
 
+    /**
+     * @param  int|null  $price  Unit price in minor units, such as 3000 for 30.00. Anything else is rejected.
+     *
+     * @throws InvalidItemException
+     */
     public function add(
         string|int|array $id,
         ?string $name = null,
-        ?float $price = null,
+        mixed $price = null,
         int|float|null $quantity = null,
         array $attributes = [],
         array|CartCondition $conditions = [],
@@ -199,10 +200,10 @@ class Cart
         $data = [
             'id' => $id,
             'name' => $name,
-            'price' => Helpers::normalizePrice($price),
+            'price' => $price,
             'quantity' => $quantity,
             'attributes' => new ItemAttributeCollection($attributes),
-            'conditions' => $conditions,
+            'conditions' => $this->toConditions($conditions),
         ];
 
         if (isset($associatedModel) && $associatedModel !== '') {
@@ -256,6 +257,11 @@ class Cart
                 }
             } elseif ($key === 'attributes') {
                 $item[$key] = new ItemAttributeCollection($value);
+            } elseif ($key === 'price') {
+                $this->assertPriceIsInMinorUnits($value);
+                $item[$key] = $value;
+            } elseif ($key === 'conditions') {
+                $item[$key] = $this->toConditions($value);
             } else {
                 $item[$key] = $value;
             }
@@ -266,11 +272,6 @@ class Cart
         $this->fireEvent('Updated', 'item', $item);
 
         return true;
-    }
-
-    public function setConfig(array $config): void
-    {
-        $this->config = $config;
     }
 
     public function addItemCondition($productId, $itemCondition): self
@@ -383,17 +384,9 @@ class Cart
             ->transform(fn ($c) => $c instanceof CartCondition ? $c : new CartCondition($c));
 
         if ($active) {
-            return $conditions
-                ->filter(function (CartCondition $condition) {
-                    $amount = $condition->getTarget() === 'subtotal' ? $this->getSubTotal(false) : $this->getTotal();
+            $applied = $this->calculate()['conditionValues'];
 
-                    return $condition->getMinimum() === null || $condition->getMinimum() <= $amount;
-                })
-                ->filter(function (CartCondition $condition) {
-                    $amount = $condition->getTarget() === 'subtotal' ? $this->getSubTotal(false) : $this->getTotal();
-
-                    return $condition->getMaximum() === null || $condition->getMaximum() >= $amount;
-                });
+            return $conditions->filter(fn (CartCondition $c) => array_key_exists($c->getName(), $applied));
         }
 
         return $array
@@ -475,79 +468,59 @@ class Cart
         $this->clearCartConditions();
     }
 
-    public function getSubTotalWithoutConditions(bool $formatted = true): int|float|string
+    public function getSubTotalWithoutConditions(): int
     {
-        $sum = $this->getContent()->sum(fn ($item) => $item->getPriceSum());
-
-        return Helpers::formatValue(floatval($sum), $formatted, $this->config);
+        return $this->getContent()->sum(fn (ItemCollection $item) => $item->getPriceSum());
     }
 
-    public function getSubTotal(bool $formatted = true): int|float|string
+    public function getSubTotal(): int
     {
-        $subTotal = 0.00;
-
-        $subTotalSum = $this->getContent()->sum(fn (ItemCollection $item) => $item->getPriceSumWithConditions(false));
-
-        $conditionsForSubtotal = $this->getConditions()
-            ->filter(fn (CartCondition $c) => $c->getTarget() === 'subtotal')
-            ->filter(fn (CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $subTotalSum)
-            ->filter(fn (CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $subTotalSum)
-            ->sortBy(fn (CartCondition $c) => $c->getOrder());
-
-        if ($conditionsForSubtotal->isEmpty()) {
-            return Helpers::formatValue($subTotalSum, $formatted, $this->config);
-        }
-
-        $index = 0;
-        $conditionsForSubtotal->each(function (CartCondition $condition) use ($subTotalSum, &$subTotal, &$index) {
-            $toBeCalculated = $index > 0 ? $subTotal : $subTotalSum;
-            $subTotal = $condition->applyCondition($toBeCalculated);
-            $index++;
-        });
-
-        return Helpers::formatValue($subTotal, $formatted, $this->config);
+        return $this->calculate()['subtotal'];
     }
 
-    public function getTotal(): int|float
+    public function getTotal(): int
     {
-        $total = 0.00;
-        $subTotal = $this->getSubTotal(false);
-
-        $conditionsForTotal = $this->getConditions()
-            ->filter(fn (CartCondition $c) => $c->getTarget() === 'total')
-            ->filter(fn (CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $subTotal)
-            ->filter(fn (CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $subTotal)
-            ->sortBy(fn (CartCondition $c) => $c->getOrder());
-
-        if (! $conditionsForTotal->count()) {
-            return Helpers::formatValue($subTotal, $this->config['format_numbers'], $this->config);
-        }
-
-        $index = 0;
-        $conditionsForTotal->each(function (CartCondition $condition) use ($subTotal, &$total, &$index) {
-            $toBeCalculated = $index > 0 ? $total : $subTotal;
-            $total = $condition->applyCondition($toBeCalculated);
-            $index++;
-        });
-
-        return Helpers::formatValue($total, $this->config['format_numbers'], $this->config);
+        return $this->calculate()['total'];
     }
 
-    public function getCalculatedValueForCondition(string $conditionName): int|float
+    /**
+     * The amount the condition added to or removed from the cart, or 0 when it did not apply.
+     */
+    public function getCalculatedValueForCondition(string $conditionName): int
     {
-        $subTotal = $this->getSubTotalWithoutConditions(false);
+        return $this->calculate()['conditionValues'][$conditionName] ?? 0;
+    }
 
-        foreach ($this->getConditions() as $condition) {
-            $conditionValue = $condition->getCalculatedValue($subTotal);
+    /**
+     * Subtotal conditions apply in order to the sum of the line totals, then total conditions to the subtotal.
+     *
+     * @return array{subtotal: int, total: int, conditionValues: array<string, int>}
+     */
+    private function calculate(): array
+    {
+        $conditionValues = [];
 
-            if ($condition->getName() === $conditionName) {
-                return $conditionValue;
+        $lineTotals = $this->getContent()->sum(fn (ItemCollection $item) => $item->getPriceSumWithConditions());
+
+        $apply = function (string $target, int $amount) use (&$conditionValues): int {
+            $conditions = $this->getConditions()
+                ->filter(fn (CartCondition $c) => $c->getTarget() === $target)
+                ->filter(fn (CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $amount)
+                ->filter(fn (CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $amount)
+                ->sortBy(fn (CartCondition $c) => $c->getOrder());
+
+            foreach ($conditions as $condition) {
+                $amount = $condition->applyCondition($amount);
+                $conditionValues[$condition->getName()] = $condition->getCalculatedValue();
             }
 
-            $subTotal = $condition->applyCondition($subTotal);
-        }
+            return $amount;
+        };
 
-        return 0;
+        $subTotal = $apply('subtotal', $lineTotals);
+        $total = $apply('total', $subTotal);
+
+        return ['subtotal' => $subTotal, 'total' => $total, 'conditionValues' => $conditionValues];
     }
 
     public function getTotalQuantity(): int|float
@@ -580,9 +553,9 @@ class Cart
                     );
                 }
 
-                return new ItemCollection($item, $this->config);
+                return new ItemCollection($item);
             })
-            ->reject(fn ($item) => ! ($item instanceof ItemCollection));
+            ->reject(fn ($item) => ! ($item instanceof ItemCollection) || ! is_int($item->get('price')));
     }
 
     public function isEmpty(): bool
@@ -599,7 +572,7 @@ class Cart
         $cart = $this->getContent();
         $item = $cart->pull($this->currentItemId);
         $item['associatedModel'] = $model;
-        $cart->put($this->currentItemId, new ItemCollection($item, $this->config));
+        $cart->put($this->currentItemId, new ItemCollection($item));
         $this->save($cart);
 
         return $this;
@@ -610,7 +583,7 @@ class Cart
         $rules = [
             'id' => 'required',
             'name' => 'required',
-            'quantity' => 'required|numeric|min:0.1',
+            'quantity' => 'required|numeric|min:'.self::MINIMUM_QUANTITY,
         ];
 
         $validator = CartItemValidator::make($item, $rules);
@@ -632,7 +605,59 @@ class Cart
             throw new InvalidItemException('The item is not valid.');
         }
 
+        $this->assertPriceIsInMinorUnits($item['price'] ?? null);
+
+        $item['quantity'] = $this->toQuantity($item['quantity']);
+
         return $item;
+    }
+
+    /**
+     * @throws InvalidItemException
+     */
+    private function assertPriceIsInMinorUnits(mixed $price): void
+    {
+        if (! is_int($price) || $price < 0) {
+            throw new InvalidItemException('The price must be a whole number of minor units, such as 3000 for 30.00.');
+        }
+
+        if ($price > Money::MAX_AMOUNT) {
+            throw new InvalidItemException('The price is too large.');
+        }
+    }
+
+    private function toQuantity(mixed $quantity): int|float
+    {
+        $quantity = (float) $quantity;
+
+        if ($quantity < self::MINIMUM_QUANTITY) {
+            throw new InvalidItemException('The quantity must be at least '.self::MINIMUM_QUANTITY.'.');
+        }
+
+        return floor($quantity) === $quantity ? (int) $quantity : $quantity;
+    }
+
+    /**
+     * @return CartCondition|list<CartCondition>
+     *
+     * @throws InvalidConditionException
+     */
+    private function toConditions(mixed $conditions): CartCondition|array
+    {
+        if ($conditions instanceof CartCondition) {
+            return $conditions;
+        }
+
+        if (! is_array($conditions) || $conditions === []) {
+            return [];
+        }
+
+        $isList = is_array(reset($conditions)) || reset($conditions) instanceof CartCondition;
+
+        return array_values(array_map(
+            fn ($condition) => $condition instanceof CartCondition ? $condition : new CartCondition($condition),
+            $isList ? $conditions : [$conditions],
+        ));
     }
 
     protected function addItem(int|string $id, array $item): bool
@@ -642,7 +667,7 @@ class Cart
         }
 
         $cart = $this->getContent();
-        $cart->put($id, new ItemCollection($item, $this->config));
+        $cart->put($id, new ItemCollection($item));
         $this->save($cart);
         $this->fireEvent('Added', 'item', $item);
 
@@ -704,15 +729,13 @@ class Cart
 
     protected function updateQuantityRelative(ItemCollection $item, string $key, mixed $value): ItemCollection
     {
-        if (preg_match('/\-/', (string) $value) === 1) {
-            $value = (float) str_replace('-', '', (string) $value);
-            if (($item[$key] - $value) > 0) {
-                $item[$key] -= $value;
-            }
-        } elseif (preg_match('/\+/', (string) $value) === 1) {
-            $item[$key] += (float) str_replace('+', '', (string) $value);
-        } else {
-            $item[$key] += (float) $value;
+        $isDecrease = str_contains((string) $value, '-');
+        $change = (float) str_replace(['-', '+'], '', (string) $value);
+
+        if (! $isDecrease) {
+            $item[$key] = $this->toQuantity($item[$key] + $change);
+        } elseif ($item[$key] - $change > 0) {
+            $item[$key] = $this->toQuantity($item[$key] - $change);
         }
 
         return $item;
@@ -720,7 +743,7 @@ class Cart
 
     protected function updateQuantityNotRelative(ItemCollection $item, string $key, mixed $value): ItemCollection
     {
-        $item[$key] = (float) $value;
+        $item[$key] = $this->toQuantity($value);
 
         return $item;
     }

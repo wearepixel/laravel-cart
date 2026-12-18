@@ -15,8 +15,7 @@ function makeFakeableCart(): Cart
     return new Cart(
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
-        'cart',
-        require __DIR__.'/../../Helpers/ConfigMock.php',
+        'cart'
     );
 }
 
@@ -38,7 +37,7 @@ describe('Cart::fake()', function () {
 
     test('Cart operations work after fake()', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'Widget', 50.00, 2);
+        $this->cart->add(1, 'Widget', 5000, 2);
 
         expect($this->cart->isEmpty())->toBeFalse();
         expect($this->cart->getContent()->count())->toBe(1);
@@ -46,7 +45,7 @@ describe('Cart::fake()', function () {
 
     test('assertContains passes when item is in cart', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'Widget', 50.00, 1);
+        $this->cart->add(1, 'Widget', 5000, 1);
 
         expect(fn () => $this->cart->assertContains(1))->not->toThrow(AssertionFailedError::class);
     });
@@ -59,31 +58,31 @@ describe('Cart::fake()', function () {
 
     test('assertCount passes with correct count', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'A', 10.00, 1);
-        $this->cart->add(2, 'B', 20.00, 1);
+        $this->cart->add(1, 'A', 1000, 1);
+        $this->cart->add(2, 'B', 2000, 1);
 
         expect(fn () => $this->cart->assertCount(2))->not->toThrow(AssertionFailedError::class);
     });
 
     test('assertTotalQuantity passes with correct quantity', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'A', 10.00, 3);
+        $this->cart->add(1, 'A', 1000, 3);
 
         expect(fn () => $this->cart->assertTotalQuantity(3))->not->toThrow(AssertionFailedError::class);
     });
 
     test('assertSubTotal passes with correct subtotal', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'Widget', 50.00, 2);
+        $this->cart->add(1, 'Widget', 5000, 2);
 
-        expect(fn () => $this->cart->assertSubTotal(100.00))->not->toThrow(AssertionFailedError::class);
+        expect(fn () => $this->cart->assertSubTotal(10000))->not->toThrow(AssertionFailedError::class);
     });
 
     test('assertTotal passes with correct total', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'Widget', 50.00, 1);
+        $this->cart->add(1, 'Widget', 5000, 1);
 
-        expect(fn () => $this->cart->assertTotal(50.00))->not->toThrow(AssertionFailedError::class);
+        expect(fn () => $this->cart->assertTotal(5000))->not->toThrow(AssertionFailedError::class);
     });
 
     test('assertConditionApplied passes when condition exists', function () {
@@ -107,7 +106,7 @@ describe('Cart::fake()', function () {
 
     test('assertNotEmpty passes when cart has items', function () {
         $this->cart->fake();
-        $this->cart->add(1, 'Widget', 10.00, 1);
+        $this->cart->add(1, 'Widget', 1000, 1);
 
         expect(fn () => $this->cart->assertNotEmpty())->not->toThrow(AssertionFailedError::class);
     });

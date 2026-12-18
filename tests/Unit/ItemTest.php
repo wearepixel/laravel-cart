@@ -14,8 +14,7 @@ beforeEach(function () {
     $this->cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'shopping',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'shopping'
     );
 });
 
@@ -24,23 +23,23 @@ afterEach(function () {
 });
 
 test('item get sum price using property', function () {
-    $this->cart->add(455, 'Sample Item', 100.99, 2, []);
+    $this->cart->add(455, 'Sample Item', 10099, 2, []);
 
     $item = $this->cart->get(455);
 
-    expect($item->getPriceSum())->toEqual(201.98, 'Item summed price should be 201.98');
+    expect($item->getPriceSum())->toEqual(20198, 'Item summed price should be 201.98');
 });
 
 test('item get sum price using array style', function () {
-    $this->cart->add(455, 'Sample Item', 100.99, 2, []);
+    $this->cart->add(455, 'Sample Item', 10099, 2, []);
 
     $item = $this->cart->get(455);
 
-    expect($item->getPriceSum())->toEqual(201.98, 'Item summed price should be 201.98');
+    expect($item->getPriceSum())->toEqual(20198, 'Item summed price should be 201.98');
 });
 
 test('item get conditions empty', function () {
-    $this->cart->add(455, 'Sample Item', 100.99, 2, []);
+    $this->cart->add(455, 'Sample Item', 10099, 2, []);
 
     $item = $this->cart->get(455);
 
@@ -59,10 +58,10 @@ test('item get conditions with conditions', function () {
         'name' => 'Item Gift Pack 25.00',
         'type' => 'promo',
         'target' => 'item',
-        'value' => '-25',
+        'value' => '-2500',
     ]);
 
-    $this->cart->add(455, 'Sample Item', 100.99, 2, [], [$itemCondition1, $itemCondition2]);
+    $this->cart->add(455, 'Sample Item', 10099, 2, [], [$itemCondition1, $itemCondition2]);
 
     $item = $this->cart->get(455);
 
@@ -70,7 +69,7 @@ test('item get conditions with conditions', function () {
 });
 
 test('item associate model', function () {
-    $this->cart->add(455, 'Sample Item', 100.99, 2, [])->associate(MockProduct::class);
+    $this->cart->add(455, 'Sample Item', 10099, 2, [])->associate(MockProduct::class);
 
     $item = $this->cart->get(455);
 
@@ -81,11 +80,11 @@ test('it will throw an exception when a non existing model is being associated',
     $this->expectException(UnknownModelException::class);
     $this->expectExceptionMessage('The supplied model SomeModel does not exist.');
 
-    $this->cart->add(1, 'Test item', 1, 10.00)->associate('SomeModel');
+    $this->cart->add(1, 'Test item', 100, 10.00)->associate('SomeModel');
 });
 
 test('item get model', function () {
-    $this->cart->add(455, 'Sample Item', 100.99, 2, [])->associate(MockProduct::class);
+    $this->cart->add(455, 'Sample Item', 10099, 2, [])->associate(MockProduct::class);
 
     $item = $this->cart->get(455);
 
@@ -95,7 +94,7 @@ test('item get model', function () {
 });
 
 test('item get model will return null if it has no model', function () {
-    $this->cart->add(455, 'Sample Item', 100.99, 2, []);
+    $this->cart->add(455, 'Sample Item', 10099, 2, []);
 
     $item = $this->cart->get(455);
 

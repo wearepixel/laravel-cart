@@ -9,7 +9,7 @@ use Wearepixel\Cart\Shipping\ShippingRate;
 class FlatRateShipping extends ShippingRate
 {
     protected string $name = 'Standard Shipping';
-    protected string $value = '+10';
+    protected string $value = '+1000';
 
     public function isApplicable(): bool
     {
@@ -34,7 +34,7 @@ describe('ShippingRate', function () {
 
         expect($condition)->toBeInstanceOf(CartCondition::class);
         expect($condition->getName())->toBe('Standard Shipping');
-        expect($condition->getValue())->toBe('+10');
+        expect($condition->getValue())->toBe('+1000');
         expect($condition->getType())->toBe('shipping');
         expect($condition->getTarget())->toBe('total');
     });
@@ -48,7 +48,7 @@ describe('ShippingRate', function () {
         $rate = new class extends ShippingRate
         {
             protected string $name = 'Express';
-            protected string $value = '+25';
+            protected string $value = '+2500';
             protected string $target = 'subtotal';
 
             public function isApplicable(): bool
@@ -64,8 +64,8 @@ describe('ShippingRate', function () {
         $rate = new class extends ShippingRate
         {
             protected string $name = 'Conditional Shipping';
-            protected string $value = '+15';
-            protected ?float $maximum = 100.0;
+            protected string $value = '+1500';
+            protected ?int $maximum = 10000;
 
             public function isApplicable(): bool
             {
@@ -73,6 +73,6 @@ describe('ShippingRate', function () {
             }
         };
 
-        expect($rate->toCondition()->getMaximum())->toBe(100.0);
+        expect($rate->toCondition()->getMaximum())->toBe(10000);
     });
 });

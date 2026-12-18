@@ -54,8 +54,8 @@ class DebugCommand extends Command
             'driver' => $cart->getDriver()->getDriverName(),
             'item_count' => $items->count(),
             'total_quantity' => (int) $cart->getTotalQuantity(),
-            'subtotal' => (float) $cart->getSubTotal(false),
-            'total' => (float) $cart->getTotal(),
+            'subtotal' => $cart->getSubTotal(),
+            'total' => $cart->getTotal(),
             'conditions' => $cart->getConditions()->map(fn ($c) => $c->getName())->values()->toArray(),
             'items' => $items->map(fn ($item) => [
                 $item->id,

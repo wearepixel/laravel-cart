@@ -72,7 +72,7 @@ abstract class FeatureTestCase extends BaseTestCase
     {
         $router->middleware('web')->group(function ($router) {
             $router->post('/cart/items', function () {
-                Cart::add(1, 'Shirt', 30.00, 1);
+                Cart::add(1, 'Shirt', 3000, 1);
 
                 return response()->noContent();
             });

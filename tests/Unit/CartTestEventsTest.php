@@ -17,8 +17,7 @@ test('event cart Created', function () {
     $cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'cart'
     );
 
     expect(true)->toBeTrue();
@@ -33,11 +32,10 @@ test('event cart adding', function () {
     $cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'cart'
     );
 
-    $cart->add(455, 'Sample Item', 100.99, 2, []);
+    $cart->add(455, 'Sample Item', 10099, 2, []);
 
     expect(true)->toBeTrue();
 });
@@ -51,12 +49,11 @@ test('event cart adding multiple times', function () {
     $cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'cart'
     );
 
-    $cart->add(455, 'Sample Item 1', 100.99, 2, []);
-    $cart->add(562, 'Sample Item 2', 100.99, 2, []);
+    $cart->add(455, 'Sample Item 1', 10099, 2, []);
+    $cart->add(562, 'Sample Item 2', 10099, 2, []);
 
     expect(true)->toBeTrue();
 });
@@ -71,21 +68,21 @@ test('event cart adding multiple times scenario two', function () {
         [
             'id' => 456,
             'name' => 'Sample Item 1',
-            'price' => 67.99,
+            'price' => 6799,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 568,
             'name' => 'Sample Item 2',
-            'price' => 69.25,
+            'price' => 6925,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 856,
             'name' => 'Sample Item 3',
-            'price' => 50.25,
+            'price' => 5025,
             'quantity' => 4,
             'attributes' => [],
         ],
@@ -94,8 +91,7 @@ test('event cart adding multiple times scenario two', function () {
     $cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'cart'
     );
 
     $cart->add($items);
@@ -115,21 +111,21 @@ test('event cart remove item', function () {
         [
             'id' => 456,
             'name' => 'Sample Item 1',
-            'price' => 67.99,
+            'price' => 6799,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 568,
             'name' => 'Sample Item 2',
-            'price' => 69.25,
+            'price' => 6925,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 856,
             'name' => 'Sample Item 3',
-            'price' => 50.25,
+            'price' => 5025,
             'quantity' => 4,
             'attributes' => [],
         ],
@@ -138,8 +134,7 @@ test('event cart remove item', function () {
     $cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'cart'
     );
 
     $cart->add($items);
@@ -161,21 +156,21 @@ test('event cart clear', function () {
         [
             'id' => 456,
             'name' => 'Sample Item 1',
-            'price' => 67.99,
+            'price' => 6799,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 568,
             'name' => 'Sample Item 2',
-            'price' => 69.25,
+            'price' => 6925,
             'quantity' => 4,
             'attributes' => [],
         ],
         [
             'id' => 856,
             'name' => 'Sample Item 3',
-            'price' => 50.25,
+            'price' => 5025,
             'quantity' => 4,
             'attributes' => [],
         ],
@@ -184,8 +179,7 @@ test('event cart clear', function () {
     $cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
         $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigMock.php')
+        'cart'
     );
 
     $cart->add($items);
