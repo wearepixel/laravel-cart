@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [master, develop]
+    branches: [master, develop, 4.x]
   pull_request:
-    branches: [master, develop]
+    branches: [master, develop, 4.x]
 
 jobs:
   tests:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        php: ["8.3", "8.4", "8.5"]
+        php: ["8.4", "8.5"]
         stability: [prefer-stable]
 
     steps:
@@ -40,4 +40,4 @@ jobs:
 
       - name: Static analysis
         run: vendor/bin/phpstan analyse --no-progress
-        if: matrix.php == '8.3'
+        if: matrix.php == '8.4'
