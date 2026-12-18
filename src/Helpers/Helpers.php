@@ -24,19 +24,4 @@ class Helpers
 
         return false;
     }
-
-    /**
-     * check if variable is set and has value, return a default value
-     *
-     * @param  bool|mixed  $default
-     * @return bool|mixed
-     */
-    public static function issetAndHasValueOrAssignDefault(&$var, $default = false)
-    {
-        if ((isset($var)) && ($var != '')) {
-            return $var;
-        }
-
-        return $default;
-    }
 }

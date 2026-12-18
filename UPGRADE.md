@@ -38,6 +38,40 @@ What to change:
 - **Livewire.** `$cartTotal` and `$cartSubTotal` on the `HasCart` trait are integers.
 - **Test assertions.** `assertSubTotal()` and `assertTotal()` take integers and compare exactly.
 
+### Cart items are typed objects
+
+`Cart::get()` and `Cart::getContent()` return `CartItem` objects. In 3.x an item was a collection read through array access and magic properties.
+
+**Before:**
+
+```php
+$item = Cart::get(455);
+
+$item['price'];
+$item->get('quantity');
+$item['conditions']; // a CartCondition or an array of them
+```
+
+**After:**
+
+```php
+$item = Cart::get(455);
+
+$item->price;      // int
+$item->quantity;   // int|float
+$item->conditions; // always a list of CartCondition
+```
+
+What to change:
+
+- **Array access and collection methods.** `$item['price']`, `$item->get('price')` and `$item->has('price')` are gone. Read the property. `$item->toArray()` still works.
+- **Items are read-only.** Change one with `Cart::update()`. Assigning to a property throws.
+- **`Cart::update()` only takes item fields:** `name`, `price`, `quantity`, `attributes`, `conditions` and `associatedModel`. Any other key throws `InvalidItemException`. Extra data belongs in `attributes`.
+- **`$item->conditions` is always a list.** A single condition is wrapped in one.
+- **`Cart::removeInvalidItems()` is removed.** Stored data that is not a valid item is left out when the cart loads.
+- **Events.** The `LaravelCart.Adding` and `LaravelCart.Added` listeners receive the `CartItem` where they received an array.
+- **`ItemCollection` is removed.** Type hints become `CartItem`.
+
 ### Rounding
 
 A percentage is rounded to a whole minor unit when it is applied, half away from zero. Each condition therefore has a whole amount, and those amounts add up to the total.

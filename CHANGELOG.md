@@ -19,6 +19,9 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - **Breaking:** `Cart::update()` rejects a quantity below 0.1 and an item condition that is not valid
 - A whole quantity is stored as an integer
 
+- **Breaking:** cart items are typed, read-only `CartItem` objects. `ItemCollection`, array access on items and `Cart::removeInvalidItems()` are gone
+- **Breaking:** `Cart::update()` rejects a field an item does not have
+
 ### Removed
 
 - **Breaking:** the `format_numbers`, `decimals` and `round_mode` config keys and the `$formatted` argument of the amount methods

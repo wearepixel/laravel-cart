@@ -57,12 +57,12 @@ describe('conditions', function () {
         $this->cart->condition([$siteWideDiscount, $giftCard]);
 
         expect($this->cart->getConditions()->count())->toEqual(2, 'Cart should have two conditions');
-        expect($this->cart->get(1)['conditions'])->toHaveCount(1, 'Cart should have one condition');
+        expect($this->cart->get(1)->conditions)->toHaveCount(1, 'Cart should have one condition');
 
         $this->cart->clearAllConditions();
 
         expect($this->cart->getConditions()->count())->toEqual(0, 'Cart should have no conditions now');
-        expect($this->cart->get(1)['conditions'])->toHaveCount(0, 'Cart items should have no conditions now');
+        expect($this->cart->get(1)->conditions)->toHaveCount(0, 'Cart items should have no conditions now');
     });
 
     test('can be converted to array', function () {
@@ -1332,14 +1332,14 @@ describe('item level conditions', function () {
         $this->cart->add($item);
 
         // let's very first the item has 2 conditions in it
-        expect($this->cart->get(1)['conditions'])->toHaveCount(2, 'The item should have two conditions');
+        expect($this->cart->get(1)->conditions)->toHaveCount(2, 'The item should have two conditions');
 
         // now let's remove a condition on that item using the condition name
         $this->cart->removeItemCondition(1, '5% Site Wide Sale');
 
         // now we should have only 1 condition left on that item
-        expect($this->cart->get(1)['conditions'])->toHaveCount(1, 'Item should have one condition left');
-        expect($this->cart->get(1)['conditions'][0]->getName())->toEqual('Mother\'s Day Gift Pack');
+        expect($this->cart->get(1)->conditions)->toHaveCount(1, 'Item should have one condition left');
+        expect($this->cart->get(1)->conditions[0]->getName())->toEqual('Mother\'s Day Gift Pack');
     });
 
     test('can add item with multiple negative item conditions', function () {
@@ -1451,12 +1451,12 @@ describe('item level conditions', function () {
         $this->cart->add($item);
 
         // let's prove first we have 1 condition on this item
-        expect($this->cart->get(2)['conditions'])->toHaveCount(1, 'Item should have 1 condition');
+        expect($this->cart->get(2)->conditions)->toHaveCount(1, 'Item should have 1 condition');
 
         // now let's insert a condition on an existing item on the cart
         $this->cart->addItemCondition(2, $childrenDiscount);
 
-        expect($this->cart->get(2)['conditions'])->toHaveCount(2, 'Item should have 2 conditions');
+        expect($this->cart->get(2)->conditions)->toHaveCount(2, 'Item should have 2 conditions');
     });
 
     test('will not take the price below 0', function () {
@@ -1506,10 +1506,10 @@ describe('item level conditions', function () {
 
         $this->cart->add($item);
 
-        expect($this->cart->get(12)['conditions'])->toHaveCount(2, 'Item should have two conditions');
+        expect($this->cart->get(12)->conditions)->toHaveCount(2, 'Item should have two conditions');
 
         $this->cart->removeItemCondition(12, 'Tax');
 
-        expect($this->cart->get(12)['conditions'])->toHaveCount(1, 'Item should have one condition');
+        expect($this->cart->get(12)->conditions)->toHaveCount(1, 'Item should have one condition');
     });
 });

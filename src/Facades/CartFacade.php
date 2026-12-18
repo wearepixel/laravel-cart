@@ -7,9 +7,9 @@ use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\CartCollection;
 use Wearepixel\Cart\CartCondition;
 use Wearepixel\Cart\CartConditionCollection;
+use Wearepixel\Cart\CartItem;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
-use Wearepixel\Cart\ItemCollection;
 use Wearepixel\Cart\Shipping\ShippingRate;
 use Wearepixel\Cart\Tax\TaxRule;
 use Wearepixel\Cart\Testing\CartFactory;
@@ -30,10 +30,9 @@ use Wearepixel\Cart\Testing\CartFactory;
  * @method static string getSessionKey()
  * @method static void setSessionKey(string $sessionKey)
  * @method static string getInstanceName()
- * @method static ItemCollection|null get(int|string $itemId)
+ * @method static CartItem|null get(int|string $itemId)
  * @method static bool has(int|string $itemId)
  * @method static Cart add(string|int|array $id, string|null $name = null, int|null $price = null, int|float|null $quantity = null, array $attributes = [], CartCondition|array $conditions = [], string|null $associatedModel = null)
- * @method static bool removeInvalidItems()
  * @method static bool update(int|string $id, array $data)
  * @method static Cart addItemCondition(int|string $productId, CartCondition $itemCondition)
  * @method static bool remove(int|string $id)

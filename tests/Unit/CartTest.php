@@ -27,8 +27,8 @@ describe('cart', function () {
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
-        expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
+        expect($this->cart->getContent()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
     });
 
     test('can add an item with no price', function () {
@@ -36,7 +36,7 @@ describe('cart', function () {
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
-        expect($this->cart->getContent()->first()['id'])->toEqual(455, 'Item added has ID of 455 so first content ID should be 455');
+        expect($this->cart->getContent()->first()->id)->toEqual(455, 'Item added has ID of 455 so first content ID should be 455');
         expect($this->cart->getTotal())->toEqual(0, 'Total should be 0');
     });
 
@@ -114,8 +114,8 @@ describe('cart', function () {
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart should have 1 item on it');
-        expect($this->cart->getContent()->first()['id'])->toEqual(456, 'The first content must have ID of 456');
-        expect($this->cart->getContent()->first()['name'])->toEqual('Sample Item', 'The first content must have name of "Sample Item"');
+        expect($this->cart->getContent()->first()->id)->toEqual(456, 'The first content must have ID of 456');
+        expect($this->cart->getContent()->first()->name)->toEqual('Sample Item', 'The first content must have name of "Sample Item"');
     });
 
     test('can add multiple items with an array', function () {
@@ -266,9 +266,9 @@ describe('cart', function () {
 
         $item = $this->cart->get(1);
 
-        expect($item['name'])->toEqual('Magic The Gathering Card Pack', 'Item name should be "Magic The Gathering Card Pack"');
-        expect($item['price'])->toEqual(1299, 'Item price should be "12.99"');
-        expect($item['quantity'])->toEqual(3, 'Item quantity should be 3');
+        expect($item->name)->toEqual('Magic The Gathering Card Pack', 'Item name should be "Magic The Gathering Card Pack"');
+        expect($item->price)->toEqual(1299, 'Item price should be "12.99"');
+        expect($item->quantity)->toEqual(3, 'Item quantity should be 3');
 
         // when cart's item quantity is updated, the subtotal should be updated as well
         $this->cart->update(1, [
@@ -279,9 +279,9 @@ describe('cart', function () {
 
         $item = $this->cart->get(1);
 
-        expect($item['name'])->toEqual('Magic The Gathering Card Packs', 'Item name should be "Magic The Gathering Card Packs"');
-        expect($item['price'])->toEqual(1020, 'Item price should be 10.20');
-        expect($item['quantity'])->toEqual(5, 'Item quantity should be 2');
+        expect($item->name)->toEqual('Magic The Gathering Card Packs', 'Item name should be "Magic The Gathering Card Packs"');
+        expect($item->price)->toEqual(1020, 'Item price should be 10.20');
+        expect($item->quantity)->toEqual(5, 'Item quantity should be 2');
     });
 
     test('can update existing item quanties with decimals', function () {
@@ -299,7 +299,7 @@ describe('cart', function () {
 
         $item = $this->cart->get(1);
 
-        expect($item['quantity'])->toEqual(7.8, 'Item quantity should be 7.8');
+        expect($item->quantity)->toEqual(7.8, 'Item quantity should be 7.8');
 
         // when cart's item quantity is updated, the subtotal should be updated as well
         $this->cart->update(1, [
@@ -311,7 +311,7 @@ describe('cart', function () {
 
         $item = $this->cart->get(1);
 
-        expect($item['quantity'])->toEqual(9.9, 'Item quantity should be 9.9');
+        expect($item->quantity)->toEqual(9.9, 'Item quantity should be 9.9');
     });
 
     test('should throw an exception instead of dropping an item with a null quantity', function () {
@@ -361,11 +361,9 @@ test('cart items attributes', function () {
     $this->cart->add($item);
 
     expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
-    expect($this->cart->getContent()->first()['attributes'])->toHaveCount(2, 'Item\'s attribute should have two');
+    expect($this->cart->getContent()->first()->attributes)->toHaveCount(2, 'Item\'s attribute should have two');
     expect($this->cart->getContent()->first()->attributes->size)->toEqual('L', 'Item should have attribute size of L');
     expect($this->cart->getContent()->first()->attributes->color)->toEqual('blue', 'Item should have attribute color of blue');
-    expect($this->cart->get(456)->has('attributes'))->toBeTrue('Item should have attributes');
-    expect($this->cart->get(456)->get('attributes')->size)->toEqual('L');
 });
 
 test('cart update existing item', function () {
@@ -391,9 +389,9 @@ test('cart update existing item', function () {
     $itemIdToEvaluate = 456;
 
     $item = $this->cart->get($itemIdToEvaluate);
-    expect($item['name'])->toEqual('Sample Item 1', 'Item name should be "Sample Item 1"');
-    expect($item['price'])->toEqual(6799, 'Item price should be "67.99"');
-    expect($item['quantity'])->toEqual(3, 'Item quantity should be 3');
+    expect($item->name)->toEqual('Sample Item 1', 'Item name should be "Sample Item 1"');
+    expect($item->price)->toEqual(6799, 'Item price should be "67.99"');
+    expect($item->quantity)->toEqual(3, 'Item quantity should be 3');
 
     // when cart's item quantity is updated, the subtotal should be updated as well
     $this->cart->update(456, [
@@ -403,9 +401,9 @@ test('cart update existing item', function () {
     ]);
 
     $item = $this->cart->get($itemIdToEvaluate);
-    expect($item['name'])->toEqual('Renamed', 'Item name should be "Renamed"');
-    expect($item['price'])->toEqual(10500, 'Item price should be 105');
-    expect($item['quantity'])->toEqual(5, 'Item quantity should be 2');
+    expect($item->name)->toEqual('Renamed', 'Item name should be "Renamed"');
+    expect($item->price)->toEqual(10500, 'Item price should be 105');
+    expect($item->quantity)->toEqual(5, 'Item quantity should be 2');
 });
 
 test('cart update existing item with quantity as array and not relative', function () {
@@ -423,7 +421,7 @@ test('cart update existing item with quantity as array and not relative', functi
 
     $itemIdToEvaluate = 456;
     $item = $this->cart->get($itemIdToEvaluate);
-    expect($item['quantity'])->toEqual(3, 'Item quantity should be 3');
+    expect($item->quantity)->toEqual(3, 'Item quantity should be 3');
 
     // now by default when an update takes place and the quantity attribute
     // is present, it will evaluate for arithmetic operation if the quantity
@@ -433,7 +431,7 @@ test('cart update existing item with quantity as array and not relative', functi
     $this->cart->update($itemIdToEvaluate, ['quantity' => ['relative' => false, 'value' => 5]]);
 
     $item = $this->cart->get($itemIdToEvaluate);
-    expect($item['quantity'])->toEqual(5, 'Item quantity should be 5');
+    expect($item->quantity)->toEqual(5, 'Item quantity should be 5');
 });
 
 test('it removes an item on cart by item id', function () {
@@ -566,7 +564,7 @@ test('sub total when item quantity is updated by reduced', function () {
     // get the item to be evaluated
     $item = $this->cart->get(456);
 
-    expect($item['quantity'])->toEqual(2, 'Item quantity of with item ID of 456 should now be reduced to 2');
+    expect($item->quantity)->toEqual(2, 'Item quantity of with item ID of 456 should now be reduced to 2');
     expect($this->cart->getSubTotal())->toEqual(20523, 'Cart should have sub total of 205.23');
 });
 
@@ -594,13 +592,13 @@ test('item quantity update by reduced should not reduce if quantity will result 
     $item = $this->cart->get(456);
 
     // prove first we have quantity of 3
-    expect($item['quantity'])->toEqual(3, 'Item quantity of with item ID of 456 should be reduced to 3');
+    expect($item->quantity)->toEqual(3, 'Item quantity of with item ID of 456 should be reduced to 3');
 
     // when cart's item quantity is updated, and reduced to more than the current quantity
     // this should not work
     $this->cart->update(456, ['quantity' => -3]);
 
-    expect($item['quantity'])->toEqual(3, 'Item quantity of with item ID of 456 should now be reduced to 2');
+    expect($item->quantity)->toEqual(3, 'Item quantity of with item ID of 456 should now be reduced to 2');
 });
 
 test('clearing cart', function () {
@@ -670,12 +668,12 @@ test('cart can add items as array with associated model', function () {
 
     $this->cart->add($item);
 
-    $addedItem = $this->cart->get($item['id']);
+    $addedItem = $this->cart->get(456);
 
     expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
     expect($this->cart->getContent()->count())->toEqual(1, 'Cart should have 1 item on it');
-    expect($this->cart->getContent()->first()['id'])->toEqual(456, 'The first content must have ID of 456');
-    expect($this->cart->getContent()->first()['name'])->toEqual('Sample Item', 'The first content must have name of "Sample Item"');
+    expect($this->cart->getContent()->first()->id)->toEqual(456, 'The first content must have ID of 456');
+    expect($this->cart->getContent()->first()->name)->toEqual('Sample Item', 'The first content must have name of "Sample Item"');
     expect($addedItem->model)->toBeInstanceOf('Wearepixel\Cart\Tests\Helpers\MockProduct');
 });
 
@@ -724,7 +722,7 @@ test('can add to cart and then update the session key', function () {
     $this->cart->add(1, 'Sample Item', 10099, 2, []);
 
     expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
-    expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
+    expect($this->cart->getContent()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
 
     $this->cart->setSessionKey('new_session_key');
 

@@ -33,8 +33,8 @@ describe('database cart', function () {
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
-        expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
+        expect($this->cart->getContent()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
 
         expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
     });
@@ -44,8 +44,8 @@ describe('database cart', function () {
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
-        expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
+        expect($this->cart->getContent()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
 
         expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
 
@@ -149,8 +149,8 @@ describe('database cart', function () {
 
         expect($this->cart->isEmpty())->toBeFalse('Cart should not be empty');
         expect($this->cart->getContent()->count())->toEqual(1, 'Cart content should be 1');
-        expect($this->cart->getContent()->first()['id'])->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-        expect($this->cart->getContent()->first()['price'])->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
+        expect($this->cart->getContent()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
+        expect($this->cart->getContent()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
         expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
 
         $this->cart->clear();

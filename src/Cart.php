@@ -17,12 +17,9 @@ use Wearepixel\Cart\Helpers\Helpers;
 use Wearepixel\Cart\Shipping\ShippingRate;
 use Wearepixel\Cart\Tax\TaxRule;
 use Wearepixel\Cart\Testing\CartFactory;
-use Wearepixel\Cart\Validators\CartItemValidator;
 
 class Cart
 {
-    private const MINIMUM_QUANTITY = 0.1;
-
     protected CartDriver $driver;
 
     protected Dispatcher $events;
@@ -145,7 +142,7 @@ class Cart
         return $this->instanceName;
     }
 
-    public function get($itemId): ?ItemCollection
+    public function get(int|string $itemId): ?CartItem
     {
         return $this->getContent()->get($itemId);
     }
@@ -156,117 +153,106 @@ class Cart
     }
 
     /**
+     * Adding an id that is already in the cart adds to its quantity and replaces its other details.
+     *
+     * @param  int|string|array  $id  An id, one item as an array, or a list of items as arrays.
      * @param  int|null  $price  Unit price in minor units, such as 3000 for 30.00. Anything else is rejected.
+     * @param  class-string|null  $associatedModel
      *
      * @throws InvalidItemException
+     * @throws InvalidConditionException
      */
     public function add(
         string|int|array $id,
         ?string $name = null,
         mixed $price = null,
-        int|float|null $quantity = null,
+        mixed $quantity = null,
         array $attributes = [],
         array|CartCondition $conditions = [],
         ?string $associatedModel = null
     ): self {
         if (is_array($id)) {
-            if (Helpers::isMultiArray($id)) {
-                foreach ($id as $item) {
-                    $this->add(
-                        $item['id'],
-                        $item['name'],
-                        $item['price'] ?? null,
-                        $item['quantity'],
-                        Helpers::issetAndHasValueOrAssignDefault($item['attributes'], []),
-                        Helpers::issetAndHasValueOrAssignDefault($item['conditions'], []),
-                        Helpers::issetAndHasValueOrAssignDefault($item['associatedModel'], null)
-                    );
-                }
-            } else {
+            foreach (Helpers::isMultiArray($id) ? $id : [$id] as $item) {
                 $this->add(
-                    $id['id'],
-                    $id['name'],
-                    $id['price'] ?? null,
-                    $id['quantity'],
-                    Helpers::issetAndHasValueOrAssignDefault($id['attributes'], []),
-                    Helpers::issetAndHasValueOrAssignDefault($id['conditions'], []),
-                    Helpers::issetAndHasValueOrAssignDefault($id['associatedModel'], null)
+                    $item['id'] ?? '',
+                    $item['name'] ?? null,
+                    $item['price'] ?? null,
+                    $item['quantity'] ?? null,
+                    $item['attributes'] ?? [],
+                    $item['conditions'] ?? [],
+                    $item['associatedModel'] ?? null,
                 );
             }
 
             return $this;
         }
 
-        $data = [
-            'id' => $id,
-            'name' => $name,
-            'price' => $price,
-            'quantity' => $quantity,
-            'attributes' => new ItemAttributeCollection($attributes),
-            'conditions' => $this->toConditions($conditions),
-        ];
+        $item = new CartItem(
+            $id,
+            $name ?? '',
+            $this->toPrice($price),
+            $this->toQuantity($quantity),
+            new ItemAttributeCollection($attributes),
+            $this->toConditions($conditions),
+            $associatedModel ?: null,
+        );
 
-        if (isset($associatedModel) && $associatedModel !== '') {
-            $data['associatedModel'] = $associatedModel;
-        }
-
-        $item = $this->validate($data);
-
-        if ($this->get($id)) {
-            $this->update($id, $item);
+        if ($this->has($id)) {
+            $this->update($id, [
+                'name' => $item->name,
+                'price' => $item->price,
+                'quantity' => $item->quantity,
+                'attributes' => $item->attributes,
+                'conditions' => $item->conditions,
+                ...($item->associatedModel === null ? [] : ['associatedModel' => $item->associatedModel]),
+            ]);
         } else {
-            $this->addItem($id, $item);
+            $this->addItem($item);
         }
 
         $this->currentItemId = $id;
-        $this->removeInvalidItems();
 
         return $this;
     }
 
-    public function removeInvalidItems(): bool
-    {
-        foreach ($this->getContent() as $index => $cart) {
-            if (! isset($cart['id'], $cart['name'], $cart['quantity'])) {
-                $this->remove($index);
-            }
-        }
-
-        return true;
-    }
-
+    /**
+     * Changes an item's name, price, quantity, attributes, conditions or associatedModel.
+     *
+     * A bare quantity is added to the current one: 2 or '+2' adds, '-2' removes.
+     * Pass ['relative' => false, 'value' => 5] to set it.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws InvalidItemException
+     * @throws InvalidConditionException
+     */
     public function update(int|string $id, array $data): bool
     {
+        if (! $item = $this->get($id)) {
+            return false;
+        }
+
         if ($this->fireEvent('Updating', 'item', $data) === false) {
             return false;
         }
 
-        $cart = $this->getContent();
-        $item = $cart->get($id);
+        $changes = [];
 
         foreach ($data as $key => $value) {
-            if ($key === 'quantity') {
-                if (is_array($value)) {
-                    if (isset($value['relative']) && $value['relative'] === true) {
-                        $item = $this->updateQuantityRelative($item, $key, $value['value']);
-                    } else {
-                        $item = $this->updateQuantityNotRelative($item, $key, $value['value']);
-                    }
-                } else {
-                    $item = $this->updateQuantityRelative($item, $key, $value);
-                }
-            } elseif ($key === 'attributes') {
-                $item[$key] = new ItemAttributeCollection($value);
-            } elseif ($key === 'price') {
-                $this->assertPriceIsInMinorUnits($value);
-                $item[$key] = $value;
-            } elseif ($key === 'conditions') {
-                $item[$key] = $this->toConditions($value);
-            } else {
-                $item[$key] = $value;
-            }
+            $changes[$key] = match ($key) {
+                'name' => $value,
+                'price' => $this->toPrice($value),
+                'quantity' => $this->updatedQuantity($item, $value),
+                'attributes' => new ItemAttributeCollection($value),
+                'conditions' => $this->toConditions($value),
+                'associatedModel' => $value,
+                default => throw new InvalidItemException("An item has no [{$key}] to update. Extra data belongs in its attributes."),
+            };
         }
 
+        $item = $item->with($changes);
+
+        $cart = $this->getContent();
         $cart->put($id, $item);
         $this->save($cart);
         $this->fireEvent('Updated', 'item', $item);
@@ -274,22 +260,10 @@ class Cart
         return true;
     }
 
-    public function addItemCondition($productId, $itemCondition): self
+    public function addItemCondition(int|string $itemId, CartCondition $condition): self
     {
-        if ($product = $this->get($productId)) {
-            $conditionInstance = CartCondition::class;
-
-            if ($itemCondition instanceof $conditionInstance) {
-                $itemConditionTempHolder = $product['conditions'];
-
-                if (is_array($itemConditionTempHolder)) {
-                    array_push($itemConditionTempHolder, $itemCondition);
-                } else {
-                    $itemConditionTempHolder = $itemCondition;
-                }
-
-                $this->update($productId, ['conditions' => $itemConditionTempHolder]);
-            }
+        if ($item = $this->get($itemId)) {
+            $this->update($itemId, ['conditions' => [...$item->conditions, $condition]]);
         }
 
         return $this;
@@ -416,45 +390,20 @@ class Cart
         $this->saveConditions($conditions);
     }
 
-    public function removeItemCondition($itemId, $conditionName): bool
+    public function removeItemCondition(int|string $itemId, string $conditionName): bool
     {
-        if (! $item = $this->getContent()->get($itemId)) {
+        if (! $item = $this->get($itemId)) {
             return false;
         }
 
-        if ($this->itemHasConditions($item)) {
-            $tempConditionsHolder = $item['conditions'];
-
-            if (is_array($tempConditionsHolder)) {
-                foreach ($tempConditionsHolder as $k => $condition) {
-                    if ($condition->getName() === $conditionName) {
-                        unset($tempConditionsHolder[$k]);
-                    }
-                }
-                $item['conditions'] = $tempConditionsHolder;
-            } else {
-                if ($item['conditions'] instanceof CartCondition) {
-                    if ($tempConditionsHolder->getName() === $conditionName) {
-                        $item['conditions'] = [];
-                    }
-                }
-            }
-        }
-
-        $this->update($itemId, ['conditions' => $item['conditions']]);
-
-        return true;
+        return $this->update($itemId, [
+            'conditions' => array_filter($item->conditions, fn (CartCondition $c) => $c->getName() !== $conditionName),
+        ]);
     }
 
-    public function clearItemConditions($itemId): bool
+    public function clearItemConditions(int|string $itemId): bool
     {
-        if (! $this->getContent()->get($itemId)) {
-            return false;
-        }
-
-        $this->update($itemId, ['conditions' => []]);
-
-        return true;
+        return $this->update($itemId, ['conditions' => []]);
     }
 
     public function clearCartConditions(): void
@@ -464,13 +413,13 @@ class Cart
 
     public function clearAllConditions(): void
     {
-        $this->getContent()->each(fn ($item) => $this->clearItemConditions($item->id));
+        $this->getContent()->each(fn (CartItem $item) => $this->clearItemConditions($item->id));
         $this->clearCartConditions();
     }
 
     public function getSubTotalWithoutConditions(): int
     {
-        return $this->getContent()->sum(fn (ItemCollection $item) => $item->getPriceSum());
+        return $this->getContent()->sum(fn (CartItem $item) => $item->getPriceSum());
     }
 
     public function getSubTotal(): int
@@ -500,7 +449,7 @@ class Cart
     {
         $conditionValues = [];
 
-        $lineTotals = $this->getContent()->sum(fn (ItemCollection $item) => $item->getPriceSumWithConditions());
+        $lineTotals = $this->getContent()->sum(fn (CartItem $item) => $item->getPriceSumWithConditions());
 
         $apply = function (string $target, int $amount) use (&$conditionValues): int {
             $conditions = $this->getConditions()
@@ -525,37 +474,17 @@ class Cart
 
     public function getTotalQuantity(): int|float
     {
-        $items = $this->getContent();
-
-        if ($items->isEmpty()) {
-            return 0;
-        }
-
-        return $items->sum(fn ($item) => $item['quantity']);
+        return $this->getContent()->sum(fn (CartItem $item) => $item->quantity);
     }
 
+    /**
+     * @return CartCollection<int|string, CartItem>
+     */
     public function getContent(): CartCollection
     {
         return (new CartCollection($this->driver->getItems()))
-            ->transform(function ($item) {
-                if ($item instanceof ItemCollection) {
-                    return $item;
-                }
-
-                if (is_array($item) && isset($item['attributes']) && is_array($item['attributes'])) {
-                    $item['attributes'] = new ItemAttributeCollection($item['attributes']);
-                }
-
-                if (is_array($item) && isset($item['conditions']) && is_array($item['conditions'])) {
-                    $item['conditions'] = array_map(
-                        fn ($c) => is_array($c) ? new CartCondition($c) : $c,
-                        $item['conditions']
-                    );
-                }
-
-                return new ItemCollection($item);
-            })
-            ->reject(fn ($item) => ! ($item instanceof ItemCollection) || ! is_int($item->get('price')));
+            ->map(fn ($item) => CartItem::fromStorage($item))
+            ->filter();
     }
 
     public function isEmpty(): bool
@@ -563,89 +492,85 @@ class Cart
         return $this->getContent()->isEmpty();
     }
 
-    public function associate(mixed $model): self
+    /**
+     * Sets the model of the item added last.
+     *
+     * @param  class-string|object  $model
+     *
+     * @throws UnknownModelException
+     */
+    public function associate(string|object $model): self
     {
-        if (is_string($model) && ! class_exists($model)) {
-            throw new UnknownModelException("The supplied model {$model} does not exist.");
+        $class = is_object($model) ? $model::class : $model;
+
+        if (! class_exists($class)) {
+            throw new UnknownModelException("The supplied model {$class} does not exist.");
         }
 
-        $cart = $this->getContent();
-        $item = $cart->pull($this->currentItemId);
-        $item['associatedModel'] = $model;
-        $cart->put($this->currentItemId, new ItemCollection($item));
-        $this->save($cart);
+        if ($this->currentItemId !== null) {
+            $this->update($this->currentItemId, ['associatedModel' => $class]);
+        }
 
         return $this;
-    }
-
-    protected function validate(array $item): array
-    {
-        $rules = [
-            'id' => 'required',
-            'name' => 'required',
-            'quantity' => 'required|numeric|min:'.self::MINIMUM_QUANTITY,
-        ];
-
-        $validator = CartItemValidator::make($item, $rules);
-
-        if ($validator->fails()) {
-            if ($validator->errors()->first('id') === 'validation.required') {
-                throw new InvalidItemException('The id field is required.');
-            }
-            if ($validator->errors()->first('name') === 'validation.required') {
-                throw new InvalidItemException('The name field is required.');
-            }
-            if ($validator->errors()->first('quantity') === 'validation.min.numeric') {
-                throw new InvalidItemException('The quantity must be at least 0.1.');
-            }
-            if ($validator->errors()->first('quantity') === 'validation.required') {
-                throw new InvalidItemException('The quantity field is required.');
-            }
-
-            throw new InvalidItemException('The item is not valid.');
-        }
-
-        $this->assertPriceIsInMinorUnits($item['price'] ?? null);
-
-        $item['quantity'] = $this->toQuantity($item['quantity']);
-
-        return $item;
     }
 
     /**
      * @throws InvalidItemException
      */
-    private function assertPriceIsInMinorUnits(mixed $price): void
+    private function toPrice(mixed $price): int
     {
-        if (! is_int($price) || $price < 0) {
+        if (! is_int($price)) {
             throw new InvalidItemException('The price must be a whole number of minor units, such as 3000 for 30.00.');
         }
 
-        if ($price > Money::MAX_AMOUNT) {
-            throw new InvalidItemException('The price is too large.');
-        }
-    }
-
-    private function toQuantity(mixed $quantity): int|float
-    {
-        $quantity = (float) $quantity;
-
-        if ($quantity < self::MINIMUM_QUANTITY) {
-            throw new InvalidItemException('The quantity must be at least '.self::MINIMUM_QUANTITY.'.');
-        }
-
-        return floor($quantity) === $quantity ? (int) $quantity : $quantity;
+        return $price;
     }
 
     /**
-     * @return CartCondition|list<CartCondition>
+     * @throws InvalidItemException
+     */
+    private function toQuantity(mixed $quantity): float
+    {
+        if ($quantity === null || $quantity === '') {
+            throw new InvalidItemException('The quantity field is required.');
+        }
+
+        if (! is_numeric($quantity)) {
+            throw new InvalidItemException('The item is not valid.');
+        }
+
+        return (float) $quantity;
+    }
+
+    /**
+     * @throws InvalidItemException
+     */
+    private function updatedQuantity(CartItem $item, mixed $value): int|float
+    {
+        if (is_array($value) && ($value['relative'] ?? false) !== true) {
+            return $this->toQuantity($value['value'] ?? null);
+        }
+
+        $value = is_array($value) ? $value['value'] ?? null : $value;
+
+        $change = $this->toQuantity(str_replace(['-', '+'], '', (string) $value));
+
+        if (! str_contains((string) $value, '-')) {
+            return $item->quantity + $change;
+        }
+
+        return $item->quantity - $change > 0 ? $item->quantity - $change : $item->quantity;
+    }
+
+    /**
+     * @return list<CartCondition>
      *
      * @throws InvalidConditionException
      */
-    private function toConditions(mixed $conditions): CartCondition|array
+    private function toConditions(mixed $conditions): array
     {
         if ($conditions instanceof CartCondition) {
-            return $conditions;
+            return [$conditions];
         }
 
         if (! is_array($conditions) || $conditions === []) {
@@ -660,14 +585,14 @@ class Cart
         ));
     }
 
-    protected function addItem(int|string $id, array $item): bool
+    protected function addItem(CartItem $item): bool
     {
         if ($this->fireEvent('Adding', 'item', $item) === false) {
             return false;
         }
 
         $cart = $this->getContent();
-        $cart->put($id, new ItemCollection($item));
+        $cart->put($item->id, $item);
         $this->save($cart);
         $this->fireEvent('Added', 'item', $item);
 
@@ -686,66 +611,12 @@ class Cart
 
     private function serializeItems(CartCollection $cart): array
     {
-        return $cart->map(function (ItemCollection $item) {
-            $data = $item->toArray();
-
-            $conditions = $item['conditions'] ?? [];
-
-            if ($conditions instanceof CartCondition) {
-                $data['conditions'] = [$conditions->toArray()];
-            } elseif (is_array($conditions) || $conditions instanceof \Traversable) {
-                $data['conditions'] = collect($conditions)
-                    ->map(fn ($c) => $c instanceof CartCondition ? $c->toArray() : $c)
-                    ->toArray();
-            } else {
-                $data['conditions'] = [];
-            }
-
-            if ($item['attributes'] instanceof ItemAttributeCollection) {
-                $data['attributes'] = $item['attributes']->toArray();
-            }
-
-            return $data;
-        })->toArray();
+        return $cart->map(fn (CartItem $item) => $item->toArray())->all();
     }
 
     private function serializeConditions(CartConditionCollection $conditions): array
     {
         return $conditions->map(fn (CartCondition $c) => $c->toArray())->all();
-    }
-
-    protected function itemHasConditions(ItemCollection $item): bool
-    {
-        if (! isset($item['conditions'])) {
-            return false;
-        }
-
-        if (is_array($item['conditions'])) {
-            return count($item['conditions']) > 0;
-        }
-
-        return $item['conditions'] instanceof CartCondition;
-    }
-
-    protected function updateQuantityRelative(ItemCollection $item, string $key, mixed $value): ItemCollection
-    {
-        $isDecrease = str_contains((string) $value, '-');
-        $change = (float) str_replace(['-', '+'], '', (string) $value);
-
-        if (! $isDecrease) {
-            $item[$key] = $this->toQuantity($item[$key] + $change);
-        } elseif ($item[$key] - $change > 0) {
-            $item[$key] = $this->toQuantity($item[$key] - $change);
-        }
-
-        return $item;
-    }
-
-    protected function updateQuantityNotRelative(ItemCollection $item, string $key, mixed $value): ItemCollection
-    {
-        $item[$key] = $this->toQuantity($value);
-
-        return $item;
     }
 
     protected function fireEvent(string $name, ?string $type = null, mixed $data = null): mixed
