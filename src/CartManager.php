@@ -19,9 +19,19 @@ class CartManager extends Manager
         return $this->config->get('cart.driver', 'session');
     }
 
-    private function sessionKey(): string
+    private const SESSION_KEY_NAME = 'cart_session_key';
+
+    // Laravel issues a new session id at login, so the key is kept in the
+    // session data, which survives that, instead of being read from the id.
+    public function sessionKey(): string
     {
-        return $this->container['session']->getId();
+        $session = $this->container['session'];
+
+        if (! $session->has(self::SESSION_KEY_NAME)) {
+            $session->put(self::SESSION_KEY_NAME, $session->getId());
+        }
+
+        return $session->get(self::SESSION_KEY_NAME);
     }
 
     public function createSessionDriver(): CartDriver

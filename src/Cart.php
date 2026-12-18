@@ -43,7 +43,7 @@ class Cart
 
     public static function extend(string $name, Closure $resolver): void
     {
-        app('cart.manager')->extend($name, fn ($app) => $resolver($app['session']->getId(), config('cart')));
+        app('cart.manager')->extend($name, fn ($app) => $resolver($app['cart.manager']->sessionKey(), config('cart')));
     }
 
     public function getDriver(): CartDriver
