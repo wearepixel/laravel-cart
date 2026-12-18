@@ -2,6 +2,7 @@
 
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\Drivers\SessionDriver;
+use Wearepixel\Cart\Exceptions\InvalidItemException;
 use Wearepixel\Cart\Tests\Helpers\MockProduct;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
 
@@ -295,6 +296,19 @@ describe('cart', function () {
         $item = $this->cart->get(1);
 
         expect($item['quantity'])->toEqual(9.9, 'Item quantity should be 9.9');
+    });
+
+    test('should throw an exception instead of dropping an item with a null quantity', function () {
+        try {
+            $this->cart->add(['id' => 1, 'name' => 'Sample Item', 'price' => 10.00, 'quantity' => null]);
+        } catch (InvalidItemException $e) {
+            expect($e->getMessage())->toBe('The quantity field is required.');
+            expect($this->cart->isEmpty())->toBeTrue();
+
+            return;
+        }
+
+        $this->fail('Expected an InvalidItemException.');
     });
 
     test('should throw an exception when no quantity is provided', function () {

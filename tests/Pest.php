@@ -1,5 +1,7 @@
 <?php
 
+use Tests\FeatureTestCase;
 use Tests\TestCase;
 
-uses(TestCase::class)->in(__DIR__);
+uses(TestCase::class)->in('Unit');
+uses(FeatureTestCase::class)->in('Feature');

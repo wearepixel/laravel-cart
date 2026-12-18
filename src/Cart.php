@@ -43,7 +43,9 @@ class Cart
 
     public static function extend(string $name, Closure $resolver): void
     {
-        app('cart.manager')->extend($name, fn ($app) => $resolver($app['session']->getId(), config('cart')));
+        app('cart.manager')->extend($name, fn ($app) => $app['cart.manager']->driverForSession(
+            fn (string $sessionKey) => $resolver($sessionKey, config('cart'))
+        ));
     }
 
     public function getDriver(): CartDriver
@@ -542,7 +544,7 @@ class Cart
                 return $conditionValue;
             }
 
-            $subTotal -= $conditionValue;
+            $subTotal = $condition->applyCondition($subTotal);
         }
 
         return 0;
@@ -623,6 +625,11 @@ class Cart
             if ($validator->errors()->first('quantity') === 'validation.min.numeric') {
                 throw new InvalidItemException('The quantity must be at least 0.1.');
             }
+            if ($validator->errors()->first('quantity') === 'validation.required') {
+                throw new InvalidItemException('The quantity field is required.');
+            }
+
+            throw new InvalidItemException('The item is not valid.');
         }
 
         return $item;
