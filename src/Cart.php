@@ -326,12 +326,13 @@ class Cart
         $conditions = $this->conditions();
 
         if ($condition->order === 0) {
-            $condition = $condition->order(($conditions->max(fn (Condition $c) => $c->order) ?? 0) + 1);
+            $last = $conditions->max(fn (Condition $c) => $c->order) ?? 0;
+            $condition = $condition->order(min($last, PHP_INT_MAX - 1) + 1);
         }
 
         $conditions->put($condition->name, $condition);
 
-        $this->saveConditions($conditions->sortBy(fn (Condition $c) => $c->order));
+        $this->saveConditions($conditions);
 
         return $this;
     }
@@ -357,8 +358,9 @@ class Cart
     public function conditions(): ConditionCollection
     {
         return (new ConditionCollection($this->driver->getConditions()))
-            ->filter(fn ($condition) => is_array($condition))
-            ->map(fn (array $condition) => Condition::fromArray($condition));
+            ->map(fn ($condition) => $this->conditionFromStorage($condition))
+            ->filter()
+            ->sortBy(fn (Condition $c) => $c->order);
     }
 
     /**
@@ -593,6 +595,19 @@ class Cart
     protected function save(CartCollection $cart): void
     {
         $this->driver->putItems($this->serializeItems($cart));
+    }
+
+    private function conditionFromStorage(mixed $data): ?Condition
+    {
+        if (! is_array($data)) {
+            return null;
+        }
+
+        try {
+            return Condition::fromArray($data);
+        } catch (InvalidConditionException) {
+            return null;
+        }
     }
 
     protected function saveConditions(ConditionCollection $conditions): void

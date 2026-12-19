@@ -132,7 +132,7 @@ What to change:
 - **A target is `subtotal` or `total`.** Any other string throws `InvalidConditionException`. An item condition needs no target.
 - **`setValue()` and `setOrder()` are removed.** Build a new condition and add it again; a condition with the same name replaces the old one.
 - **`getCalculatedValue()` with no argument is removed.** A condition no longer remembers the last amount it was applied to. Use `amountFor($amount)`, or `Cart::conditionValue($name)` for a condition on the cart.
-- **`value` has no plus sign.** `'+1000'` is read back as `'1000'`.
+- **`value` is always a string with no plus sign.** `'+1000'` and `1000` are both read back as `'1000'`.
 - **`CartConditionCollection` is `ConditionCollection`**, and the `CartConditionable` contract is `Conditionable`.
 - **The validator classes are removed:** `Validators\Validator`, `CartItemValidator` and `CartConditionValidator`.
 
@@ -183,7 +183,7 @@ With several percentage conditions a total can differ by a minor unit from 3.x, 
 
 Carts saved by 3.x hold float amounts, so 4.0 does not read them. Every visitor starts with an empty cart after the upgrade, and the old session data and database rows are left where they are for you to delete.
 
-This does not cover carts you key yourself with `Cart::setSessionKey()`, for example by user id. Clear those before upgrading, or convert them: for a currency with two decimal places, multiply each stored price and fixed condition value by 100. Left alone, a stored item with a float price is dropped when the cart loads, a fixed condition value such as `-5` is read as 0.05 off, and one such as `-5.50` throws `InvalidConditionException`.
+This does not cover carts you key yourself with `Cart::setSessionKey()`, for example by user id. Clear those before upgrading, or convert them: for a currency with two decimal places, multiply each stored price and fixed condition value by 100. Left alone, a stored item with a float price is dropped when the cart loads, a fixed condition value such as `-5` is read as 0.05 off, and a stored condition that is not valid, such as one with a value of `-5.50`, is dropped.
 
 ### Quantities
 

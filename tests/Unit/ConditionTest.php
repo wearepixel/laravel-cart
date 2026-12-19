@@ -162,6 +162,39 @@ describe('on a cart', function () {
         expect($this->cart->subtotal())->toBe(5500);
     });
 
+    test('the order decides even when storage hands the conditions back in another order', function () {
+        $this->cart->condition(Condition::fixed('Fee', 1000)->order(1));
+        $this->cart->condition(Condition::percentage('Half off', -50)->order(2));
+
+        $driver = $this->cart->getDriver();
+        $driver->putConditions(array_reverse($driver->getConditions(), preserve_keys: true));
+
+        expect($this->cart->subtotal())->toBe(5500);
+        expect($this->cart->conditions()->keys()->all())->toBe(['Fee', 'Half off']);
+    });
+
+    test('a condition with no order goes after one ordered last', function () {
+        $this->cart->condition(Condition::fixed('Fee', 1000)->order(PHP_INT_MAX));
+        $this->cart->condition(Condition::percentage('Half off', -50));
+
+        expect($this->cart->conditions()->keys()->all())->toContain('Fee', 'Half off');
+        expect($this->cart->subtotal())->toBe(5500);
+    });
+
+    test('stored data that is not a condition is left out', function () {
+        $this->cart->condition(Condition::fixed('Fee', 1000));
+
+        $driver = $this->cart->getDriver();
+        $driver->putConditions([
+            ...$driver->getConditions(),
+            'Old' => ['name' => 'Old', 'value' => '-50%', 'target' => 'item'],
+            'Junk' => 'not a condition',
+        ]);
+
+        expect($this->cart->conditions()->keys()->all())->toBe(['Fee']);
+        expect($this->cart->total())->toBe(11000);
+    });
+
     test('a condition is read back as the same condition', function () {
         $condition = Condition::percentage('Sale', -10)->type('sale')->onTotal()->order(4)->minimum(100);
 
