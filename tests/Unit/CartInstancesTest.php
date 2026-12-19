@@ -6,6 +6,7 @@ use Illuminate\Events\Dispatcher;
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\NullDriver;
+use Wearepixel\Cart\Events\ItemAdding;
 
 beforeEach(function () {
     $this->driver = new NullDriver;
@@ -110,4 +111,41 @@ test('merging a cart into itself changes nothing', function () {
     $this->cart->merge($this->cart->forKey('alice'));
 
     expect($this->cart->get(1)->quantity)->toBe(2);
+});
+
+test('a cart can have a number for a name', function () {
+    $this->cart->instance('2024')->add(1, 'Shirt', 3000, 1);
+
+    expect($this->cart->instances())->toBe(['2024'])
+        ->and($this->cart->instance($this->cart->instances()[0])->has(1))->toBeTrue();
+});
+
+test('stored data that is not a cart does not stop the cart working', function () {
+    $this->driver->put('alice', ['junk' => 'not a cart', 'cart' => ['items' => 'not items'], 'wishlist' => ['items' => [2 => ['id' => 2, 'name' => 'Hat', 'price' => 1500, 'quantity' => 1]]]]);
+
+    expect($this->cart->isEmpty())->toBeTrue();
+
+    $this->cart->add(1, 'Shirt', 3000, 1);
+
+    expect($this->cart->has(1))->toBeTrue()
+        ->and($this->cart->instance('wishlist')->has(2))->toBeTrue()
+        ->and($this->cart->instances())->toBe(['cart', 'wishlist']);
+});
+
+test('absorbing moves items and conditions and leaves behind what a listener stops', function () {
+    $events = new Dispatcher;
+    $events->listen(ItemAdding::class, fn ($event) => $event->item->id !== 2);
+
+    $user = new Cart($this->driver, $events, 'user');
+    $guest = $user->forKey('guest');
+    $guest->add(1, 'Shirt', 3000, 1);
+    $guest->condition(Condition::percentage('GST', 10));
+    $this->driver->put('guest', array_replace_recursive($this->driver->get('guest'), ['cart' => ['items' => [2 => ['id' => 2, 'name' => 'Hat', 'price' => 1500, 'quantity' => 1]]]]));
+
+    $user->absorb($guest);
+
+    expect($user->items()->keys()->all())->toBe([1])
+        ->and($user->conditions()->keys()->all())->toBe(['GST'])
+        ->and($guest->items()->keys()->all())->toBe([2])
+        ->and($guest->conditions())->toBeEmpty();
 });

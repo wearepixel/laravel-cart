@@ -19,7 +19,7 @@ class CartServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app['events']->listen(Login::class, function (Login $event) {
-            $manager = $this->app['cart.manager'];
+            $manager = app('cart.manager');
 
             if ($event->guard === $manager->guard()) {
                 $manager->mergeGuestCartInto($event->user);

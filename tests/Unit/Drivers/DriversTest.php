@@ -69,7 +69,7 @@ test('the database driver keeps one row for each key', function () {
     expect((new DatabaseDriver)->get('alice'))->toBe(SHIRT);
 });
 
-test('the multi driver writes to every driver and reads from the first', function () {
+test('the multi driver writes to every driver and reads from the first that has the cart', function () {
     $first = new NullDriver;
     $second = new NullDriver;
     $driver = new MultiDriver([$first, $second]);
@@ -83,6 +83,10 @@ test('the multi driver writes to every driver and reads from the first', functio
 
     expect($driver->get('alice'))->toBe(SHIRT);
 
+    $first->forget('alice');
+
+    expect($driver->get('alice'))->toBe(HAT);
+
     $driver->forget('alice');
 
     expect($first->get('alice'))->toBe([])
@@ -91,4 +95,16 @@ test('the multi driver writes to every driver and reads from the first', functio
 
 test('the multi driver needs at least one driver', function () {
     expect(fn () => new MultiDriver([]))->toThrow(InvalidArgumentException::class);
+});
+
+test('a first write that loses a race for the key still stores the cart', function () {
+    $driver = new DatabaseDriver;
+    $driver->get('alice');
+
+    (new DatabaseDriver)->put('alice', SHIRT);
+
+    $driver->put('alice', HAT);
+
+    expect(StoredCart::count())->toBe(1)
+        ->and((new DatabaseDriver)->get('alice'))->toBe(HAT);
 });

@@ -41,13 +41,14 @@ class CartManager extends Manager
      */
     public function key(): string
     {
-        $custom = Cart::keyResolver()?->__invoke($this->container);
+        return $this->customKey() ?? $this->userKey() ?? $this->guestKey();
+    }
 
-        if (is_string($custom) && $custom !== '') {
-            return $custom;
-        }
+    private function customKey(): ?string
+    {
+        $key = Cart::keyResolver()?->__invoke($this->container);
 
-        return $this->userKey() ?? $this->guestKey();
+        return is_string($key) && $key !== '' ? $key : null;
     }
 
     // Never the session id: a replayed pre-login cookie would then reach the cart.
@@ -75,17 +76,25 @@ class CartManager extends Manager
 
         $id = $user ? $user->getAuthIdentifier() : $this->container['auth']->guard($guard)->id();
 
-        return $id === null ? null : self::USER_KEY_PREFIX.$guard.':'.$id;
+        if ($id === null) {
+            return null;
+        }
+
+        // Some databases compare keys without regard to case, which would let two ids that differ only by case share a cart.
+        $id = is_int($id) || ctype_digit((string) $id) ? $id : hash('sha256', (string) $id);
+
+        return self::USER_KEY_PREFIX.$guard.':'.$id;
     }
 
     /**
      * Moves what a visitor added before logging in into the user's cart, for every named cart.
+     * An item a listener stops stays in the guest cart.
      */
     public function mergeGuestCartInto(Authenticatable $user): void
     {
         $userKey = $this->userKey($user);
 
-        if ($userKey === null || Cart::keyResolver() !== null) {
+        if ($userKey === null || $this->customKey() !== null) {
             return;
         }
 
@@ -93,10 +102,8 @@ class CartManager extends Manager
         $guest = new Cart($this->driver(), $this->container['events'], $guestKey);
 
         foreach ($guest->instances() as $name) {
-            $guest->forKey($userKey)->instance($name)->merge($guest->instance($name));
+            $guest->forKey($userKey)->instance($name)->absorb($guest->instance($name));
         }
-
-        $this->driver()->forget($guestKey);
     }
 
     public function guard(): string

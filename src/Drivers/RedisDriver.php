@@ -27,7 +27,7 @@ class RedisDriver implements CartDriver
 
     public function put(string $key, array $carts): void
     {
-        $this->redis->connection($this->connection)->setex($this->redisKey($key), $this->ttl, json_encode($carts));
+        $this->redis->connection($this->connection)->setex($this->redisKey($key), $this->ttl, json_encode($carts, JSON_THROW_ON_ERROR));
     }
 
     public function forget(string $key): void

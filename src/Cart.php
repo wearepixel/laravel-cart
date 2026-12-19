@@ -125,7 +125,7 @@ class Cart
      */
     public function instances(): array
     {
-        return array_keys($this->driver->get($this->key()));
+        return array_map(strval(...), array_keys($this->driver->get($this->key())));
     }
 
     /**
@@ -145,6 +145,28 @@ class Cart
         foreach ($from->conditions() as $condition) {
             $this->condition($condition);
         }
+
+        return $this;
+    }
+
+    /**
+     * Moves another cart's items and conditions into this one, as merge() adds them.
+     * An item a listener stops from being added stays in the other cart.
+     */
+    public function absorb(self $from): static
+    {
+        if ($from->key() === $this->key() && $from->instanceName === $this->instanceName) {
+            return $this;
+        }
+
+        $left = $from->items()->reject(fn (CartItem $item) => $this->put($item));
+
+        foreach ($from->conditions() as $condition) {
+            $this->condition($condition);
+        }
+
+        $from->save($left);
+        $from->store('conditions', []);
 
         return $this;
     }
@@ -304,15 +326,13 @@ class Cart
         return $this;
     }
 
-    private function put(CartItem $item): void
+    private function put(CartItem $item): bool
     {
         if (! $existing = $this->get($item->id)) {
-            $this->addItem($item);
-
-            return;
+            return $this->addItem($item);
         }
 
-        $this->change($item->id, [
+        return $this->change($item->id, [
             'name' => $item->name,
             'price' => $item->price,
             'quantity' => $existing->quantity + $item->quantity,
@@ -816,7 +836,9 @@ class Cart
      */
     private function stored(string $part): array
     {
-        return $this->driver->get($this->key())[$this->instanceName][$part] ?? [];
+        $stored = $this->driver->get($this->key())[$this->instanceName][$part] ?? [];
+
+        return is_array($stored) ? $stored : [];
     }
 
     /**
@@ -828,7 +850,7 @@ class Cart
     {
         $key = $this->key();
 
-        $carts = $this->driver->get($key);
+        $carts = array_filter($this->driver->get($key), is_array(...));
         $carts[$this->instanceName][$part] = $value;
         $carts = array_filter(array_map(fn (array $cart) => array_filter($cart), $carts));
 

@@ -46,7 +46,7 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - `ConditionTarget` enum
 - Named carts: `Cart::instance('wishlist')`
 - Carts kept by user: with `'user_carts' => true` a logged-in user's cart is stored under their user id and follows them between devices, and the guest cart is merged into it at login
-- `Cart::merge()`, `Cart::forKey()`, `Cart::instances()` and `Cart::resolveKeyUsing()`
+- `Cart::merge()`, `Cart::absorb()`, `Cart::forKey()`, `Cart::instances()` and `Cart::resolveKeyUsing()`
 - `cart:prune` deletes database carts not changed for `prune_after_days`
 - `Buyable` contract: `Cart::add($product, 2)` takes the id, name and price from the product, and associates an Eloquent model with its item
 - `Cart::format()` turns an amount into a string in the currency and locale set by the new `currency` and `locale` config keys, and `Cart::formatUsing()` replaces the formatter

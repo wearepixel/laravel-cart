@@ -32,6 +32,7 @@ use Wearepixel\Cart\Testing\CartFactory;
  * @method static string instanceName()
  * @method static list<string> instances()
  * @method static \Wearepixel\Cart\Cart merge(\Wearepixel\Cart\Cart $from)
+ * @method static \Wearepixel\Cart\Cart absorb(\Wearepixel\Cart\Cart $from)
  * @method static CartItem|null get(int|string $itemId)
  * @method static bool has(int|string $itemId)
  * @method static \Wearepixel\Cart\Cart add(string|int|array $id, string|null $name = null, int|null $price = null, int|float|null $quantity = null, array $attributes = [], Condition|array $conditions = [], string|null $associatedModel = null)

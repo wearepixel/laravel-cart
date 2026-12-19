@@ -10,7 +10,7 @@ namespace Wearepixel\Cart\Drivers\Contracts;
 interface CartDriver
 {
     /**
-     * @return array<string, array{items?: array<int|string, array<string, mixed>>, conditions?: array<string, array<string, mixed>>}> Carts by name, or [] when nothing is stored.
+     * @return array<int|string, mixed> What put() stored: carts by name, or [] when nothing is stored.
      */
     public function get(string $key): array;
 

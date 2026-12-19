@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wearepixel\Cart\Drivers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 use Wearepixel\Cart\Models\StoredCart;
 
@@ -27,9 +28,14 @@ class DatabaseDriver implements CartDriver
 
     public function put(string $key, array $carts): void
     {
-        $record = $this->record($key);
-        $record->setAttribute('content', $carts);
-        $record->save();
+        try {
+            $this->record($key)->setAttribute('content', $carts)->save();
+        } catch (UniqueConstraintViolationException) {
+            // Another request stored this key's first cart between our read and our write.
+            unset($this->records[$key]);
+
+            $this->record($key)->setAttribute('content', $carts)->save();
+        }
     }
 
     public function forget(string $key): void

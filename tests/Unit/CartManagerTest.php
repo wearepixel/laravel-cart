@@ -213,6 +213,48 @@ describe('carts kept by user', function () {
     });
 });
 
+test('user ids that differ only by case get different keys whatever the database collation', function () {
+    $manager = managerForRequest(startedSession(), ['user_carts' => true]);
+
+    $userWithId = fn (string $id) => (new class extends User
+    {
+        protected $keyType = 'string';
+    })->forceFill(['id' => $id]);
+
+    $lower = $manager->userKey($userWithId('ab3'));
+    $upper = $manager->userKey($userWithId('AB3'));
+
+    expect(strtolower($lower))->not->toBe(strtolower($upper))
+        ->and($manager->userKey(user(5)))->toBe('user:web:5');
+});
+
+test('the guest cart is still merged at login when a key resolver leaves this visitor to the default', function () {
+    Cart::resolveKeyUsing(fn () => null);
+
+    $manager = managerForRequest(startedSession(), ['driver' => 'database', 'user_carts' => true]);
+    $manager->cart()->add(1, 'Shirt', 3000, 1);
+    $manager->mergeGuestCartInto(user(5));
+
+    expect(StoredCart::pluck('key')->all())->toBe(['user:web:5']);
+
+    Cart::resolveKeyUsing(fn () => 'tenant-7');
+    $manager->cart()->forKey($manager->guestKey())->add(2, 'Hat', 1500, 1);
+    $manager->mergeGuestCartInto(user(5));
+
+    expect($manager->cart()->forKey('user:web:5')->has(2))->toBeFalse();
+});
+
+test('a returning user on a new session keeps their cart with the session and database drivers together', function () {
+    $config = ['driver' => 'multi', 'user_carts' => true];
+
+    managerForRequest(startedSession(), $config, userId: 5)->cart()->add(9, 'From last week', 100, 1);
+
+    $cart = managerForRequest(startedSession(), $config, userId: 5)->cart();
+    $cart->add(1, 'Shirt', 3000, 1);
+
+    expect($cart->items()->keys()->all())->toBe([9, 1]);
+});
+
 test('nothing is merged at login unless carts are kept by user', function () {
     $session = startedSession();
     $manager = managerForRequest($session, ['driver' => 'database']);

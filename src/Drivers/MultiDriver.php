@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
 /**
- * Writes to every driver and reads from the first.
+ * Writes to every driver and reads from the first that has the cart.
  */
 class MultiDriver implements CartDriver
 {
@@ -24,7 +24,13 @@ class MultiDriver implements CartDriver
 
     public function get(string $key): array
     {
-        return $this->drivers[0]->get($key);
+        foreach ($this->drivers as $driver) {
+            if (($carts = $driver->get($key)) !== []) {
+                return $carts;
+            }
+        }
+
+        return [];
     }
 
     public function put(string $key, array $carts): void

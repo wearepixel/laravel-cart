@@ -125,7 +125,7 @@ abstract class FeatureTestCase extends BaseTestCase
             $table->timestamps();
         });
 
-        (require __DIR__.'/../database/migrations/create_stored_carts_table.php')->up();
+        (require __DIR__.'/../database/migrations/2026_12_19_000000_create_stored_carts_table.php')->up();
 
         User::forceCreate([
             'name' => 'Shopper',
