@@ -55,15 +55,15 @@ declare(strict_types=1);
 
 namespace App\Cart\Coupons;
 
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Coupons\Coupon;
 
 class {$className} extends Coupon
 {
-    protected string \$code = 'COUPON_CODE';
-
-    protected string \$value = '-10%';
-
-    protected string \$target = 'subtotal';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('COUPON_CODE', -10);
+    }
 
     public function isValid(): bool
     {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Wearepixel\Cart;
 
-use Closure;
 use Illuminate\Support\Manager;
 use Illuminate\Support\Str;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
@@ -21,9 +20,8 @@ class CartManager extends Manager
         return $this->config->get('cart.driver', 'session');
     }
 
-    private const SESSION_KEY_NAME = 'cart_session_key';
-
-    private ?string $sessionIdAtFirstUse = null;
+    // Not the name 3.x used: its carts hold float amounts and must not be read as minor units.
+    private const SESSION_KEY_NAME = 'cart_key';
 
     // Never the session id: a replayed pre-login cookie would then reach the cart.
     public function sessionKey(): string
@@ -31,67 +29,43 @@ class CartManager extends Manager
         $session = $this->container['session'];
 
         if (! $session->has(self::SESSION_KEY_NAME)) {
-            $this->sessionIdAtFirstUse = $session->getId();
             $session->put(self::SESSION_KEY_NAME, 'cart_'.Str::random(40));
         }
 
         return $session->get(self::SESSION_KEY_NAME);
     }
 
-    /**
-     * @param  Closure(string): CartDriver  $factory
-     */
-    public function driverForSession(Closure $factory): CartDriver
-    {
-        $sessionKey = $this->sessionKey();
-
-        if ($this->sessionIdAtFirstUse === null) {
-            return $factory($sessionKey);
-        }
-
-        // Carts saved by earlier versions are keyed by the session id.
-        $keyedBySessionId = $factory($this->sessionIdAtFirstUse);
-
-        if ($keyedBySessionId->getItems() === [] && $keyedBySessionId->getConditions() === []) {
-            return $factory($sessionKey);
-        }
-
-        $keyedBySessionId->setSessionKey($sessionKey);
-
-        return $keyedBySessionId;
-    }
-
     public function createSessionDriver(): CartDriver
     {
-        return $this->driverForSession(fn (string $sessionKey) => new SessionDriver(
+        return new SessionDriver(
             $this->container['session'],
-            $sessionKey,
-        ));
+            $this->sessionKey(),
+        );
     }
 
     public function createDatabaseDriver(): CartDriver
     {
         $config = $this->config->get('cart.storage.database');
 
-        return $this->driverForSession(fn (string $sessionKey) => new DatabaseDriver(
+        return new DatabaseDriver(
             $config['model'],
             $config['id'],
             $config['items'],
             $config['conditions'],
-            $sessionKey,
-        ));
+            $this->sessionKey(),
+        );
     }
 
     public function createRedisDriver(): CartDriver
     {
         $config = $this->config->get('cart.drivers.redis', []);
 
-        return $this->driverForSession(fn (string $sessionKey) => new RedisDriver(
+        return new RedisDriver(
             $this->container['redis'],
-            $sessionKey,
+            $this->sessionKey(),
             $config['connection'] ?? 'default',
             $config['ttl'] ?? 604800,
-        ));
+        );
     }
 
     public function createNullDriver(): CartDriver
