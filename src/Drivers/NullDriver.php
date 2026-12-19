@@ -6,62 +6,28 @@ namespace Wearepixel\Cart\Drivers;
 
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
+/**
+ * Keeps carts in memory for the life of the object. Used by Cart::fake().
+ */
 class NullDriver implements CartDriver
 {
-    private array $items = [];
+    /**
+     * @var array<string, array<string, array<string, mixed>>>
+     */
+    private array $carts = [];
 
-    private array $conditions = [];
-
-    public function __construct(private string $sessionKey) {}
-
-    public function getSessionKey(): string
+    public function get(string $key): array
     {
-        return $this->sessionKey;
+        return $this->carts[$key] ?? [];
     }
 
-    public function setSessionKey(string $sessionKey): void
+    public function put(string $key, array $carts): void
     {
-        $this->sessionKey = $sessionKey;
+        $this->carts[$key] = $carts;
     }
 
-    public function getDriverName(): string
+    public function forget(string $key): void
     {
-        return 'null';
-    }
-
-    public function getItems(): array
-    {
-        return $this->items;
-    }
-
-    public function putItems(array $items): void
-    {
-        $this->items = $items;
-    }
-
-    public function getConditions(): array
-    {
-        return $this->conditions;
-    }
-
-    public function putConditions(array $conditions): void
-    {
-        $this->conditions = $conditions;
-    }
-
-    public function clearItems(): void
-    {
-        $this->items = [];
-    }
-
-    public function flush(): void
-    {
-        $this->items = [];
-        $this->conditions = [];
-    }
-
-    public function getSessionModel(): mixed
-    {
-        return null;
+        unset($this->carts[$key]);
     }
 }

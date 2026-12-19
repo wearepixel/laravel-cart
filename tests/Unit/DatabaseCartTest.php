@@ -3,24 +3,13 @@
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\DatabaseDriver;
-use Wearepixel\Cart\Tests\Helpers\MockCartModel;
+use Wearepixel\Cart\Models\StoredCart;
 
 beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $this->cart = new Cart(
-        new DatabaseDriver(
-            MockCartModel::class,
-            'session_id',
-            'items',
-            'conditions',
-            'SAMPLESESSIONKEY',
-        ),
-        $events,
-        'cart',
-        require (__DIR__.'/../Helpers/ConfigDatabaseMock.php')
-    );
+    $this->cart = new Cart(new DatabaseDriver, $events, 'SAMPLESESSIONKEY');
 });
 
 afterEach(function () {
@@ -36,7 +25,7 @@ describe('database cart', function () {
         expect($this->cart->items()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
         expect($this->cart->items()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
 
-        expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
+        expect(StoredCart::all()->count())->toEqual(1, 'The carts database table should have 1 row');
     });
 
     test('can add and remove an item', function () {
@@ -47,15 +36,13 @@ describe('database cart', function () {
         expect($this->cart->items()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
         expect($this->cart->items()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
 
-        expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
+        expect(StoredCart::all()->count())->toEqual(1, 'The carts database table should have 1 row');
 
         $this->cart->remove(1);
 
-        $cartModel = MockCartModel::first();
-
         expect($this->cart->isEmpty())->toBeTrue('Cart should be empty');
         expect($this->cart->items()->count())->toEqual(0, 'Cart content should be 0');
-        expect($cartModel->items)->toEqual([], 'The carts database table should have 0 row');
+        expect(StoredCart::count())->toBe(0, 'An empty cart should leave no row behind');
     });
 
     test('can add an item with an item level condition', function () {
@@ -107,18 +94,7 @@ describe('database cart', function () {
         $events2 = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
         $events2->shouldReceive('dispatch', 'until');
 
-        $cart2 = new Cart(
-            new DatabaseDriver(
-                MockCartModel::class,
-                'session_id',
-                'items',
-                'conditions',
-                'SAMPLESESSIONKEY',
-            ),
-            $events2,
-            'cart',
-            require (__DIR__.'/../Helpers/ConfigDatabaseMock.php')
-        );
+        $cart2 = new Cart(new DatabaseDriver, $events2, 'SAMPLESESSIONKEY');
 
         $condition = $cart2->findCondition('GST');
 
@@ -134,13 +110,13 @@ describe('database cart', function () {
         expect($this->cart->items()->count())->toEqual(1, 'Cart content should be 1');
         expect($this->cart->items()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
         expect($this->cart->items()->first()->price)->toEqual(10099, 'Item added has price of 100.99 so first content price should be 100.99');
-        expect(MockCartModel::all()->count())->toEqual(1, 'The carts database table should have 1 row');
+        expect(StoredCart::all()->count())->toEqual(1, 'The carts database table should have 1 row');
 
         $this->cart->clear();
 
         expect($this->cart->isEmpty())->toBeTrue('Cart should be empty');
         expect($this->cart->items()->count())->toEqual(0, 'Cart content should be 0');
-        expect(MockCartModel::all()->count())->toEqual(0, 'The carts database table should have 0 rows');
+        expect(StoredCart::all()->count())->toEqual(0, 'The carts database table should have 0 rows');
     });
 
     test('can clear cart conditions after clearing the cart', function () {

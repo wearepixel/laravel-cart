@@ -27,11 +27,7 @@ function makeComponent(): FakeComponent
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $cart = new Cart(
-        new SessionDriver(new SessionMock, 'TESTKEY'),
-        $events,
-        'cart'
-    );
+    $cart = new Cart(new SessionDriver(new SessionMock), $events, 'TESTKEY');
 
     return new FakeComponent($cart);
 }

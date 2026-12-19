@@ -52,7 +52,7 @@ class BuyableProduct extends Model implements Buyable
 }
 
 beforeEach(function () {
-    $this->cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), new Dispatcher, 'cart');
+    $this->cart = new Cart(new SessionDriver(new SessionMock), new Dispatcher, 'SAMPLESESSIONKEY');
 });
 
 test('a buyable is added with its own id, name and price', function () {

@@ -7,78 +7,37 @@ namespace Wearepixel\Cart\Drivers;
 use InvalidArgumentException;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
+/**
+ * Writes to every driver and reads from the first.
+ */
 class MultiDriver implements CartDriver
 {
-    /** @param CartDriver[] $drivers */
+    /**
+     * @param  list<CartDriver>  $drivers
+     */
     public function __construct(private array $drivers)
     {
-        if (empty($drivers)) {
+        if ($drivers === []) {
             throw new InvalidArgumentException('MultiDriver requires at least one driver.');
         }
     }
 
-    private function primary(): CartDriver
+    public function get(string $key): array
     {
-        return $this->drivers[0];
+        return $this->drivers[0]->get($key);
     }
 
-    public function getSessionKey(): string
-    {
-        return $this->primary()->getSessionKey();
-    }
-
-    public function setSessionKey(string $sessionKey): void
+    public function put(string $key, array $carts): void
     {
         foreach ($this->drivers as $driver) {
-            $driver->setSessionKey($sessionKey);
+            $driver->put($key, $carts);
         }
     }
 
-    public function getDriverName(): string
-    {
-        return 'multi';
-    }
-
-    public function getItems(): array
-    {
-        return $this->primary()->getItems();
-    }
-
-    public function putItems(array $items): void
+    public function forget(string $key): void
     {
         foreach ($this->drivers as $driver) {
-            $driver->putItems($items);
+            $driver->forget($key);
         }
-    }
-
-    public function getConditions(): array
-    {
-        return $this->primary()->getConditions();
-    }
-
-    public function putConditions(array $conditions): void
-    {
-        foreach ($this->drivers as $driver) {
-            $driver->putConditions($conditions);
-        }
-    }
-
-    public function clearItems(): void
-    {
-        foreach ($this->drivers as $driver) {
-            $driver->clearItems();
-        }
-    }
-
-    public function flush(): void
-    {
-        foreach ($this->drivers as $driver) {
-            $driver->flush();
-        }
-    }
-
-    public function getSessionModel(): mixed
-    {
-        return $this->primary()->getSessionModel();
     }
 }

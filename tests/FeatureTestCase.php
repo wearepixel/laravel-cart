@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\TestCase as BaseTestCase;
-use Tests\Fixtures\CartRecord;
 use Wearepixel\Cart\CartServiceProvider;
 use Wearepixel\Cart\Facades\Cart;
 
@@ -23,6 +22,8 @@ abstract class FeatureTestCase extends BaseTestCase
     protected const PASSWORD = 'password';
 
     public string $cartDriver = 'session';
+
+    public bool $userCarts = false;
 
     private string $storagePath;
 
@@ -59,12 +60,7 @@ abstract class FeatureTestCase extends BaseTestCase
             'session.files' => $this->storagePath.'/sessions',
             'auth.providers.users.model' => User::class,
             'cart.driver' => $this->cartDriver,
-            'cart.storage.database' => [
-                'model' => CartRecord::class,
-                'id' => 'session_id',
-                'items' => 'items',
-                'conditions' => 'conditions',
-            ],
+            'cart.user_carts' => $this->userCarts,
         ]);
     }
 
@@ -81,6 +77,14 @@ abstract class FeatureTestCase extends BaseTestCase
                 abort_unless(Auth::attempt(['email' => self::EMAIL, 'password' => self::PASSWORD]), 401);
 
                 $request->session()->regenerate();
+
+                return response()->noContent();
+            });
+
+            $router->post('/logout', function (Request $request) {
+                Auth::logout();
+
+                $request->session()->invalidate();
 
                 return response()->noContent();
             });
@@ -121,13 +125,7 @@ abstract class FeatureTestCase extends BaseTestCase
             $table->timestamps();
         });
 
-        Schema::create('carts', function ($table) {
-            $table->id();
-            $table->string('session_id')->unique();
-            $table->json('items')->nullable();
-            $table->json('conditions')->nullable();
-            $table->timestamps();
-        });
+        (require __DIR__.'/../database/migrations/create_stored_carts_table.php')->up();
 
         User::forceCreate([
             'name' => 'Shopper',

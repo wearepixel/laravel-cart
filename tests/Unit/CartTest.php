@@ -10,11 +10,7 @@ beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $this->cart = new Cart(
-        new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
-        $events,
-        'shopping'
-    );
+    $this->cart = new Cart(new SessionDriver(new SessionMock), $events, 'SAMPLESESSIONKEY', 'shopping');
 });
 
 afterEach(function () {
@@ -72,15 +68,15 @@ describe('cart', function () {
     test('leaves out a stored item whose price is not a whole number of minor units', function () {
         $session = new SessionMock;
 
-        (new SessionDriver($session, 'SAMPLESESSIONKEY'))->putItems([
+        (new SessionDriver($session))->put('SAMPLESESSIONKEY', ['shopping' => ['items' => [
             1 => ['id' => 1, 'name' => 'Saved by 3.x', 'price' => 100.99, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
             2 => ['id' => 2, 'name' => 'Saved by 4.x', 'price' => 10099, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
-        ]);
+        ]]]);
 
         $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
         $events->shouldReceive('dispatch', 'until');
 
-        $cart = new Cart(new SessionDriver($session, 'SAMPLESESSIONKEY'), $events, 'shopping');
+        $cart = new Cart(new SessionDriver($session), $events, 'SAMPLESESSIONKEY', 'shopping');
 
         expect($cart->items()->keys()->all())->toBe([2]);
         expect($cart->total())->toBe(10099);
@@ -714,16 +710,4 @@ test('cart can add items with multidimensional array with associated model', fun
     expect($this->cart->items()->toArray())->toHaveCount(3, 'Cart should have 3 items');
     expect($this->cart->quantity())->toBeInt('Return type should be INT');
     expect($this->cart->quantity())->toEqual(12, 'Cart\'s quantity should be 4.');
-});
-
-test('can add to cart and then update the session key', function () {
-    $this->cart->add(1, 'Sample Item', 10099, 2, []);
-
-    expect($this->cart->items()->count())->toEqual(1, 'Cart content should be 1');
-    expect($this->cart->items()->first()->id)->toEqual(1, 'Item added has ID of 1 so first content ID should be 1');
-
-    $this->cart->setSessionKey('new_session_key');
-
-    expect($this->cart->getSessionKey())->toEqual('new_session_key', 'Session key should be updated to new_session_key');
-    expect($this->cart->items()->count())->toEqual(1, 'Cart content should still be 1');
 });

@@ -3,6 +3,7 @@
 use PHPUnit\Framework\AssertionFailedError;
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\Condition;
+use Wearepixel\Cart\Drivers\NullDriver;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Testing\CartFactory;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
@@ -12,11 +13,7 @@ function makeFakeableCart(): Cart
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    return new Cart(
-        new SessionDriver(new SessionMock, 'TESTKEY'),
-        $events,
-        'cart'
-    );
+    return new Cart(new SessionDriver(new SessionMock), $events, 'TESTKEY');
 }
 
 beforeEach(function () {
@@ -32,7 +29,7 @@ describe('Cart::fake()', function () {
 
     test('swaps driver to NullDriver', function () {
         $this->cart->fake();
-        expect($this->cart->getDriver()->getDriverName())->toBe('null');
+        expect($this->cart->driver())->toBeInstanceOf(NullDriver::class);
     });
 
     test('Cart operations work after fake()', function () {

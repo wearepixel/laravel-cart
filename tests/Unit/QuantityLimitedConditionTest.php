@@ -9,11 +9,7 @@ beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $this->cart = new Cart(
-        new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
-        $events,
-        'cart'
-    );
+    $this->cart = new Cart(new SessionDriver(new SessionMock), $events, 'SAMPLESESSIONKEY');
 });
 
 afterEach(function () {

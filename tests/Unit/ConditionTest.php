@@ -131,7 +131,7 @@ describe('on a cart', function () {
         $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
         $events->shouldReceive('dispatch', 'until');
 
-        $this->cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
+        $this->cart = new Cart(new SessionDriver(new SessionMock), $events, 'SAMPLESESSIONKEY', 'shopping');
         $this->cart->add(1, 'Sample Item', 10000, 1);
     });
 
@@ -166,8 +166,10 @@ describe('on a cart', function () {
         $this->cart->condition(Condition::fixed('Fee', 1000)->order(1));
         $this->cart->condition(Condition::percentage('Half off', -50)->order(2));
 
-        $driver = $this->cart->getDriver();
-        $driver->putConditions(array_reverse($driver->getConditions(), preserve_keys: true));
+        $driver = $this->cart->driver();
+        $carts = $driver->get('SAMPLESESSIONKEY');
+        $carts['shopping']['conditions'] = array_reverse($carts['shopping']['conditions'], preserve_keys: true);
+        $driver->put('SAMPLESESSIONKEY', $carts);
 
         expect($this->cart->subtotal())->toBe(5500);
         expect($this->cart->conditions()->keys()->all())->toBe(['Fee', 'Half off']);
@@ -184,12 +186,13 @@ describe('on a cart', function () {
     test('stored data that is not a condition is left out', function () {
         $this->cart->condition(Condition::fixed('Fee', 1000));
 
-        $driver = $this->cart->getDriver();
-        $driver->putConditions([
-            ...$driver->getConditions(),
+        $driver = $this->cart->driver();
+        $carts = $driver->get('SAMPLESESSIONKEY');
+        $carts['shopping']['conditions'] += [
             'Old' => ['name' => 'Old', 'value' => '-50%', 'target' => 'item'],
             'Junk' => 'not a condition',
-        ]);
+        ];
+        $driver->put('SAMPLESESSIONKEY', $carts);
 
         expect($this->cart->conditions()->keys()->all())->toBe(['Fee']);
         expect($this->cart->total())->toBe(11000);

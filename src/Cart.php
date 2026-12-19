@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Wearepixel\Cart;
 
 use Closure;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use PHPUnit\Framework\Assert;
 use Wearepixel\Cart\Contracts\Buyable;
 use Wearepixel\Cart\Coupons\Coupon;
@@ -30,9 +32,15 @@ use Wearepixel\Cart\Testing\CartFactory;
 
 class Cart
 {
+    public const DEFAULT_INSTANCE = 'cart';
+
     protected CartDriver $driver;
 
     protected Dispatcher $events;
+
+    private string|Closure $key;
+
+    private static ?Closure $keyResolver = null;
 
     /**
      * @var (Closure(int, string, string): string)|null
@@ -41,24 +49,104 @@ class Cart
 
     protected string $instanceName;
 
-    protected mixed $currentItemId;
+    protected mixed $currentItemId = null;
 
-    public function __construct(CartDriver $driver, Dispatcher $events, string $instanceName)
+    /**
+     * @param  string|Closure(): string  $key  What the cart is stored under. A closure is asked each time, so the cart follows a login.
+     */
+    final public function __construct(CartDriver $driver, Dispatcher $events, string|Closure $key, string $instanceName = self::DEFAULT_INSTANCE)
     {
+        if ($instanceName === '') {
+            throw new InvalidArgumentException('A cart needs a name.');
+        }
+
         $this->driver = $driver;
         $this->events = $events;
+        $this->key = $key;
         $this->instanceName = $instanceName;
-        $this->currentItemId = null;
     }
 
     public static function extend(string $name, Closure $resolver): void
     {
-        app('cart.manager')->extend($name, fn ($app) => $resolver($app['cart.manager']->sessionKey(), config('cart')));
+        app('cart.manager')->extend($name, $resolver);
     }
 
-    public function getDriver(): CartDriver
+    /**
+     * Decides what the default cart is stored under, in place of the session and the logged-in user.
+     * Return null to fall back to them. Pass null to remove the resolver.
+     *
+     * @param  (Closure(Container): ?string)|null  $resolver
+     */
+    public static function resolveKeyUsing(?Closure $resolver): void
+    {
+        self::$keyResolver = $resolver;
+    }
+
+    public static function keyResolver(): ?Closure
+    {
+        return self::$keyResolver;
+    }
+
+    public function driver(): CartDriver
     {
         return $this->driver;
+    }
+
+    public function key(): string
+    {
+        return $this->key instanceof Closure ? ($this->key)() : $this->key;
+    }
+
+    /**
+     * The same cart stored under another key, such as one for an order or a customer.
+     */
+    public function forKey(string $key): static
+    {
+        return new static($this->driver, $this->events, $key, $this->instanceName);
+    }
+
+    /**
+     * Another cart for the same visitor, such as a wishlist. It has its own items and conditions.
+     */
+    public function instance(string $name): static
+    {
+        return new static($this->driver, $this->events, $this->key, $name);
+    }
+
+    public function instanceName(): string
+    {
+        return $this->instanceName;
+    }
+
+    /**
+     * The names of the carts stored for this visitor.
+     *
+     * @return list<string>
+     */
+    public function instances(): array
+    {
+        return array_keys($this->driver->get($this->key()));
+    }
+
+    /**
+     * Adds another cart's items and conditions to this one. An item in both has its quantities added
+     * together and takes the other cart's details; a condition in both is replaced. The other cart is left as it is.
+     */
+    public function merge(self $from): static
+    {
+        if ($from->key() === $this->key() && $from->instanceName === $this->instanceName) {
+            return $this;
+        }
+
+        foreach ($from->items() as $item) {
+            $this->put($item);
+        }
+
+        foreach ($from->conditions() as $condition) {
+            $this->condition($condition);
+        }
+
+        return $this;
     }
 
     /**
@@ -66,7 +154,7 @@ class Cart
      */
     public function fake(): CartFactory
     {
-        $this->driver = new NullDriver($this->driver->getSessionKey());
+        $this->driver = new NullDriver;
 
         return new CartFactory($this);
     }
@@ -140,21 +228,6 @@ class Cart
         );
     }
 
-    public function getSessionKey(): string
-    {
-        return $this->driver->getSessionKey();
-    }
-
-    public function setSessionKey(string $sessionKey): void
-    {
-        $this->driver->setSessionKey($sessionKey);
-    }
-
-    public function getInstanceName(): string
-    {
-        return $this->instanceName;
-    }
-
     public function get(int|string $itemId): ?CartItem
     {
         return $this->items()->get($itemId);
@@ -224,22 +297,29 @@ class Cart
             $associatedModel ?: null,
         );
 
-        if ($existing = $this->get($id)) {
-            $this->change($id, [
-                'name' => $item->name,
-                'price' => $item->price,
-                'quantity' => $existing->quantity + $item->quantity,
-                'attributes' => $item->attributes,
-                'conditions' => $item->conditions,
-                ...($item->associatedModel === null ? [] : ['associatedModel' => $item->associatedModel]),
-            ]);
-        } else {
-            $this->addItem($item);
-        }
+        $this->put($item);
 
         $this->currentItemId = $id;
 
         return $this;
+    }
+
+    private function put(CartItem $item): void
+    {
+        if (! $existing = $this->get($item->id)) {
+            $this->addItem($item);
+
+            return;
+        }
+
+        $this->change($item->id, [
+            'name' => $item->name,
+            'price' => $item->price,
+            'quantity' => $existing->quantity + $item->quantity,
+            'attributes' => $item->attributes,
+            'conditions' => $item->conditions,
+            ...($item->associatedModel === null ? [] : ['associatedModel' => $item->associatedModel]),
+        ]);
     }
 
     /**
@@ -376,7 +456,8 @@ class Cart
             return false;
         }
 
-        $this->driver->flush();
+        $this->store('items', []);
+        $this->store('conditions', []);
         $this->events->dispatch(new CartCleared($this));
 
         return true;
@@ -388,7 +469,7 @@ class Cart
             return false;
         }
 
-        $this->driver->clearItems();
+        $this->store('items', []);
         $this->events->dispatch(new CartCleared($this));
 
         return true;
@@ -443,7 +524,7 @@ class Cart
      */
     public function conditions(): ConditionCollection
     {
-        return (new ConditionCollection($this->driver->getConditions()))
+        return (new ConditionCollection($this->stored('conditions')))
             ->map(fn ($condition) => $this->conditionFromStorage($condition))
             ->filter()
             ->sortBy(fn (Condition $c) => $c->order);
@@ -499,7 +580,7 @@ class Cart
 
     public function clearConditions(): void
     {
-        $this->driver->putConditions([]);
+        $this->store('conditions', []);
     }
 
     public function clearAllConditions(): void
@@ -597,7 +678,7 @@ class Cart
      */
     public function items(): CartCollection
     {
-        return (new CartCollection($this->driver->getItems()))
+        return (new CartCollection($this->stored('items')))
             ->map(fn ($item) => CartItem::fromStorage($item))
             ->filter();
     }
@@ -699,7 +780,7 @@ class Cart
 
     protected function save(CartCollection $cart): void
     {
-        $this->driver->putItems($this->serializeItems($cart));
+        $this->store('items', $this->serializeItems($cart));
     }
 
     private function conditionFromStorage(mixed $data): ?Condition
@@ -717,7 +798,7 @@ class Cart
 
     protected function saveConditions(ConditionCollection $conditions): void
     {
-        $this->driver->putConditions($this->serializeConditions($conditions));
+        $this->store('conditions', $this->serializeConditions($conditions));
     }
 
     private function serializeItems(CartCollection $cart): array
@@ -728,6 +809,36 @@ class Cart
     private function serializeConditions(ConditionCollection $conditions): array
     {
         return $conditions->map(fn (Condition $c) => $c->toArray())->all();
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function stored(string $part): array
+    {
+        return $this->driver->get($this->key())[$this->instanceName][$part] ?? [];
+    }
+
+    /**
+     * Empty carts are not kept, so a key with nothing in it leaves nothing behind in storage.
+     *
+     * @param  array<int|string, mixed>  $value
+     */
+    private function store(string $part, array $value): void
+    {
+        $key = $this->key();
+
+        $carts = $this->driver->get($key);
+        $carts[$this->instanceName][$part] = $value;
+        $carts = array_filter(array_map(fn (array $cart) => array_filter($cart), $carts));
+
+        if ($carts === []) {
+            $this->driver->forget($key);
+
+            return;
+        }
+
+        $this->driver->put($key, $carts);
     }
 
     /**

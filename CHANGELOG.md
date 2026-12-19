@@ -35,9 +35,19 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - **Breaking:** `Coupon`, `TaxRule` and `ShippingRate` classes return a `Condition` from `condition()` in place of the `$value`, `$target`, `$minimum` and `$maximum` properties. `Coupon::getCode()` is `Coupon::code()`
 - **Breaking:** a `ShippingRate` applies to the subtotal unless its condition says `->onTotal()`
 
+- **Breaking:** storage drivers keep a cart under a key in one record, and the `CartDriver` contract is `get()`, `put()` and `forget()`. Custom drivers need rewriting, and carts stored by 3.x are not read
+- **Breaking:** the database driver uses the `stored_carts` table and `StoredCart` model the package ships. Publish the migration with `--tag=cart-migrations`. The `storage` config block is gone
+- **Breaking:** `Cart::getSessionKey()`, `getInstanceName()` and `getDriver()` are `Cart::key()`, `instanceName()` and `driver()`, and the `Cart` constructor takes the key
+- **Breaking:** `Cart::clear()` leaves the visitor's other named carts
+- The cart and its manager are scoped services, so Laravel Octane and queue workers do not carry one request's cart into the next
+
 ### Added
 
 - `ConditionTarget` enum
+- Named carts: `Cart::instance('wishlist')`
+- Carts kept by user: with `'user_carts' => true` a logged-in user's cart is stored under their user id and follows them between devices, and the guest cart is merged into it at login
+- `Cart::merge()`, `Cart::forKey()`, `Cart::instances()` and `Cart::resolveKeyUsing()`
+- `cart:prune` deletes database carts not changed for `prune_after_days`
 - `Buyable` contract: `Cart::add($product, 2)` takes the id, name and price from the product, and associates an Eloquent model with its item
 - `Cart::format()` turns an amount into a string in the currency and locale set by the new `currency` and `locale` config keys, and `Cart::formatUsing()` replaces the formatter
 - `Cart::updateQuantity()`, `increment()` and `decrement()`, with `cartUpdateQuantity()`, `cartIncrement()` and `cartDecrement()` on the `HasCart` trait
@@ -49,6 +59,7 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - **Breaking:** the `format_numbers`, `decimals` and `round_mode` config keys and the `$formatted` argument of the amount methods
 - **Breaking:** `Cart::setConfig()` and the config argument of the `Cart` constructor
 - **Breaking:** the `LaravelCart.Created` event
+- **Breaking:** `Cart::setSessionKey()`. Use `user_carts`, `Cart::forKey()` or `Cart::resolveKeyUsing()`
 
 ### Fixed
 

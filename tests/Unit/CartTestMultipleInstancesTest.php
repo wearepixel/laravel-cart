@@ -8,17 +8,9 @@ beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $this->cart1 = new Cart(
-        new SessionDriver(new SessionMock, 'uniquesessionkey123'),
-        $events,
-        'shopping'
-    );
+    $this->cart1 = new Cart(new SessionDriver(new SessionMock), $events, 'uniquesessionkey123', 'shopping');
 
-    $this->cart2 = new Cart(
-        new SessionDriver(new SessionMock, 'uniquesessionkey456'),
-        $events,
-        'wishlist'
-    );
+    $this->cart2 = new Cart(new SessionDriver(new SessionMock), $events, 'uniquesessionkey456', 'wishlist');
 });
 
 afterEach(function () {
@@ -55,7 +47,7 @@ test('cart multiple instances', function () {
 
     expect($this->cart1->isEmpty())->toBeFalse('Cart should not be empty');
     expect($this->cart1->items()->toArray())->toHaveCount(3, 'Cart should have 3 items');
-    expect($this->cart1->getInstanceName())->toEqual('shopping', 'Cart 1 should have instance name of "shopping"');
+    expect($this->cart1->instanceName())->toEqual('shopping', 'Cart 1 should have instance name of "shopping"');
 
     // add 1 item on cart 2
     $itemsForCart2 = [
@@ -72,5 +64,5 @@ test('cart multiple instances', function () {
 
     expect($this->cart2->isEmpty())->toBeFalse('Cart should not be empty');
     expect($this->cart2->items()->toArray())->toHaveCount(1, 'Cart should have 3 items');
-    expect($this->cart2->getInstanceName())->toEqual('wishlist', 'Cart 2 should have instance name of "wishlist"');
+    expect($this->cart2->instanceName())->toEqual('wishlist', 'Cart 2 should have instance name of "wishlist"');
 });

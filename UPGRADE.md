@@ -164,8 +164,6 @@ The `get` prefixes are gone. Search and replace covers each of these.
 
 The facade class is `Wearepixel\Cart\Facades\Cart`, renamed from `CartFacade`. The `Cart` alias is unchanged, so `use Cart;` keeps working; change any `use Wearepixel\Cart\Facades\CartFacade;`.
 
-`Cart::getDriver()`, `getSessionKey()`, `setSessionKey()` and `getInstanceName()` keep their names for now.
-
 ### Events are classes
 
 The `LaravelCart.*` string events are replaced by classes in `Wearepixel\Cart\Events`. Each carries the cart, and the item events carry the `CartItem`.
@@ -186,7 +184,7 @@ use Wearepixel\Cart\Events\ItemAdded;
 
 Event::listen(function (ItemAdded $event) {
     $price = $event->item->price;
-    $key = $event->cart->getSessionKey();
+    $key = $event->cart->key();
 });
 ```
 
@@ -219,13 +217,68 @@ With several percentage conditions a total can differ by a minor unit from 3.x, 
 
 - The `format_numbers`, `decimals` and `round_mode` config keys, and the `LARAVEL_CART_FORMAT_VALUES`, `LARAVEL_CART_DECIMALS` and `LARAVEL_CART_ROUND_MODE` environment variables. Delete them from `config/cart.php`.
 - The `$formatted` argument of the amount methods.
-- `Cart::setConfig()`, and the config argument of the `Cart` constructor: `new Cart($driver, $events, 'cart')`.
+- `Cart::setConfig()`, and the config argument of the `Cart` constructor.
 
-### Carts saved by 3.x
+### Storage
 
-Carts saved by 3.x hold float amounts, so 4.0 does not read them. Every visitor starts with an empty cart after the upgrade, and the old session data and database rows are left where they are for you to delete.
+Every driver now stores a cart under a key in one record, and 4.0 does not read what 3.x stored. Every visitor starts with an empty cart after the upgrade, and the old session data and database rows are left where they are for you to delete.
 
-This does not cover carts you key yourself with `Cart::setSessionKey()`, for example by user id. Clear those before upgrading, or convert them: for a currency with two decimal places, multiply each stored price and fixed condition value by 100. Left alone, a stored item with a float price is dropped when the cart loads, a fixed condition value such as `-5` is read as 0.05 off, and a stored condition that is not valid, such as one with a value of `-5.50`, is dropped.
+**The database driver uses a table the package ships.** In 3.x you made the table and model and named its columns in `config/cart.php`.
+
+```bash
+php artisan vendor:publish --tag=cart-migrations
+php artisan migrate
+```
+
+Delete the `storage` block from `config/cart.php`. The model is `Wearepixel\Cart\Models\StoredCart`, on the `stored_carts` table. To use your own, set `drivers.database.model` to a model with a unique `key` column and a `content` column cast to an array.
+
+`php artisan cart:prune` deletes database carts that have not changed for `prune_after_days` (30). Schedule it daily.
+
+**`Cart::setSessionKey()` is removed.** It moved the visitor's cart to another key. What replaces it depends on why you called it:
+
+| In 3.x you called it to | In 4.0 |
+|---|---|
+| Keep a logged-in user's cart between devices | Set `'user_carts' => true` in `config/cart.php` with the database or redis driver. The guest cart is merged into the user's at login |
+| Work with some other cart, such as one for an order | `Cart::forKey("order-{$id}")`, which returns that cart and leaves the visitor's alone |
+| Key every visitor's cart your own way | `Cart::resolveKeyUsing(fn ($app) => ...)` in a service provider |
+
+**Renamed:**
+
+| 3.x | 4.0 |
+|---|---|
+| `Cart::getSessionKey()` | `Cart::key()` |
+| `Cart::getInstanceName()` | `Cart::instanceName()` |
+| `Cart::getDriver()` | `Cart::driver()` |
+| `new Cart($driver, $events, 'cart', $config)` | `new Cart($driver, $events, $key)` |
+
+**Custom drivers** implement three methods where they implemented ten. A driver no longer holds a session key; it is given the key on each call.
+
+```php
+interface CartDriver
+{
+    public function get(string $key): array;
+
+    public function put(string $key, array $carts): void;
+
+    public function forget(string $key): void;
+}
+```
+
+The closure given to `Cart::extend()` receives the application: `Cart::extend('custom', fn ($app) => new CustomDriver)`.
+
+What else changes:
+
+- **`Cart::clear()` removes the cart's items and conditions** and leaves the visitor's other named carts. A cart with nothing in it leaves no session entry, Redis key or database row behind.
+- **The cart and its drivers are bound as scoped services,** so Laravel Octane and queue workers build them again for each request or job.
+
+### Named carts
+
+`Cart::instance('wishlist')` is a second cart for the same visitor, with its own items and conditions. In 3.x a second cart meant constructing a `Cart` with its own driver.
+
+```php
+Cart::instance('wishlist')->add($product);
+Cart::instance('wishlist')->items();
+```
 
 ### Quantities
 

@@ -20,15 +20,8 @@ describe('MakeDriverCommand', function () {
 
     test('stub declares all CartDriver interface methods', function () {
         $stub = MakeDriverCommand::stub('RedisDriver');
-        expect($stub)->toContain('public function getSessionKey(): string');
-        expect($stub)->toContain('public function setSessionKey(string $sessionKey): void');
-        expect($stub)->toContain('public function getDriverName(): string');
-        expect($stub)->toContain('public function getItems(): array');
-        expect($stub)->toContain('public function putItems(array $items): void');
-        expect($stub)->toContain('public function getConditions(): array');
-        expect($stub)->toContain('public function putConditions(array $conditions): void');
-        expect($stub)->toContain('public function clearItems(): void');
-        expect($stub)->toContain('public function flush(): void');
-        expect($stub)->toContain('public function getSessionModel(): mixed');
+        expect($stub)->toContain('public function get(string $key): array');
+        expect($stub)->toContain('public function put(string $key, array $carts): void');
+        expect($stub)->toContain('public function forget(string $key): void');
     });
 });

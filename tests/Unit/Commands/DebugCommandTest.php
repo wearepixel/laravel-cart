@@ -10,11 +10,7 @@ function makeDebugCart(): Cart
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    return new Cart(
-        new NullDriver('debug-session'),
-        $events,
-        'cart'
-    );
+    return new Cart(new NullDriver, $events, 'debug-session');
 }
 
 afterEach(fn () => Mockery::close());
@@ -23,7 +19,7 @@ describe('DebugCommand::debugData()', function () {
     test('returns driver name', function () {
         $cart = makeDebugCart();
         $data = DebugCommand::debugData($cart);
-        expect($data['driver'])->toBe('null');
+        expect($data['driver'])->toBe('NullDriver');
     });
 
     test('returns item count', function () {

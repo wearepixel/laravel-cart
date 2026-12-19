@@ -14,7 +14,7 @@ beforeEach(function () {
     $events->shouldReceive('dispatch', 'until');
 
     $this->session = new SessionMock;
-    $this->cart = new Cart(new SessionDriver($this->session, 'SAMPLESESSIONKEY'), $events, 'shopping');
+    $this->cart = new Cart(new SessionDriver($this->session), $events, 'SAMPLESESSIONKEY', 'shopping');
 });
 
 function sale(string $name = 'Sale', string $value = '-10%'): Condition
@@ -52,7 +52,7 @@ test('an item cannot be changed from outside', function () {
 test('an item is stored and read back unchanged', function () {
     $this->cart->add(455, 'Sample Item', 10099, 2.5, ['size' => 'L'], [sale(), sale('Clearance', '-500')], MockProduct::class);
 
-    $stored = $this->cart->getDriver()->getItems()[455];
+    $stored = $this->cart->driver()->get('SAMPLESESSIONKEY')['shopping']['items'][455];
 
     expect($stored)->toBe([
         'id' => 455,
@@ -72,10 +72,10 @@ test('an item is stored and read back unchanged', function () {
 });
 
 test('stored data that is not an item is left out', function (array $data) {
-    (new SessionDriver($this->session, 'SAMPLESESSIONKEY'))->putItems([
+    (new SessionDriver($this->session))->put('SAMPLESESSIONKEY', ['shopping' => ['items' => [
         1 => $data,
         2 => ['id' => 2, 'name' => 'Good Item', 'price' => 500, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
-    ]);
+    ]]]);
 
     expect($this->cart->items()->keys()->all())->toBe([2]);
     expect($this->cart->total())->toBe(500);

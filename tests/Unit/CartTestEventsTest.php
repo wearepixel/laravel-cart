@@ -15,7 +15,7 @@ use Wearepixel\Cart\Tests\Helpers\SessionMock;
 
 beforeEach(function () {
     $this->events = new Dispatcher;
-    $this->cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $this->events, 'cart');
+    $this->cart = new Cart(new SessionDriver(new SessionMock), $this->events, 'SAMPLESESSIONKEY');
 
     $this->heard = [];
     $this->listen = function (string ...$events) {

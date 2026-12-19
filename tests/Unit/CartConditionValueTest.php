@@ -60,7 +60,7 @@ test('each condition is rounded as it is applied, so the parts add up to the tot
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
+    $cart = new Cart(new SessionDriver(new SessionMock), $events, 'SAMPLESESSIONKEY', 'shopping');
 
     $cart->add(1, 'Sample Item', 13724, 1);
     $cart->condition(Condition::percentage('Tax', 10)->type('tax')->onTotal()->order(1));
@@ -78,7 +78,7 @@ test('amounts are integers', function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
+    $cart = new Cart(new SessionDriver(new SessionMock), $events, 'SAMPLESESSIONKEY', 'shopping');
 
     $cart->add(1, 'Sample Item', 1049, 1, [], Condition::percentage('Sale', -15)->type('sale'));
     $cart->add(2, 'Another Item', 40, 3);
@@ -96,7 +96,7 @@ test('a calculated condition value is the amount the condition changed the cart 
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    $cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
+    $cart = new Cart(new SessionDriver(new SessionMock), $events, 'SAMPLESESSIONKEY', 'shopping');
 
     $cart->add(1, 'Sample Item', 10000, 1, [], Condition::percentage('Sale', -50)->type('sale'));
     $cart->condition(Condition::fixed('Shipping', 1000)->type('shipping')->onTotal()->order(1));

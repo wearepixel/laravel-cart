@@ -4,99 +4,39 @@ declare(strict_types=1);
 
 namespace Wearepixel\Cart\Drivers;
 
+use Illuminate\Contracts\Redis\Factory;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
 class RedisDriver implements CartDriver
 {
+    /**
+     * @param  int  $ttl  Seconds a cart is kept after it was last changed.
+     */
     public function __construct(
-        private mixed $redis,
-        private string $sessionKey,
+        private Factory $redis,
         private string $connection = 'default',
         private int $ttl = 604800,
     ) {}
 
-    private function itemsKey(): string
+    public function get(string $key): array
     {
-        return "cart:{$this->sessionKey}:items";
-    }
-
-    private function conditionsKey(): string
-    {
-        return "cart:{$this->sessionKey}:conditions";
-    }
-
-    public function getSessionKey(): string
-    {
-        return $this->sessionKey;
-    }
-
-    public function setSessionKey(string $sessionKey): void
-    {
-        $items = $this->getItems();
-        $conditions = $this->getConditions();
-
-        $this->flush();
-
-        $this->sessionKey = $sessionKey;
-
-        if (! empty($items)) {
-            $this->putItems($items);
-        }
-
-        if (! empty($conditions)) {
-            $this->putConditions($conditions);
-        }
-    }
-
-    public function getDriverName(): string
-    {
-        return 'redis';
-    }
-
-    public function getItems(): array
-    {
-        $data = $this->redis->connection($this->connection)->get($this->itemsKey());
+        $data = $this->redis->connection($this->connection)->get($this->redisKey($key));
 
         return $data ? (json_decode($data, true) ?? []) : [];
     }
 
-    public function putItems(array $items): void
+    public function put(string $key, array $carts): void
     {
-        $this->redis->connection($this->connection)->setex(
-            $this->itemsKey(),
-            $this->ttl,
-            json_encode($items),
-        );
+        $this->redis->connection($this->connection)->setex($this->redisKey($key), $this->ttl, json_encode($carts));
     }
 
-    public function getConditions(): array
+    public function forget(string $key): void
     {
-        $data = $this->redis->connection($this->connection)->get($this->conditionsKey());
-
-        return $data ? (json_decode($data, true) ?? []) : [];
+        $this->redis->connection($this->connection)->del($this->redisKey($key));
     }
 
-    public function putConditions(array $conditions): void
+    private function redisKey(string $key): string
     {
-        $this->redis->connection($this->connection)->setex(
-            $this->conditionsKey(),
-            $this->ttl,
-            json_encode($conditions),
-        );
-    }
-
-    public function clearItems(): void
-    {
-        $this->redis->connection($this->connection)->del($this->itemsKey());
-    }
-
-    public function flush(): void
-    {
-        $this->redis->connection($this->connection)->del($this->itemsKey(), $this->conditionsKey());
-    }
-
-    public function getSessionModel(): mixed
-    {
-        return null;
+        return 'cart:'.$key;
     }
 }

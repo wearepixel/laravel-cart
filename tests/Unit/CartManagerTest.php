@@ -1,42 +1,58 @@
 <?php
 
+use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Events\Dispatcher;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\CartManager;
-use Wearepixel\Cart\Tests\Helpers\MockCartModel;
+use Wearepixel\Cart\Models\StoredCart;
 
-function cartForRequest(Store $session, string $driver = 'session'): Cart
+/**
+ * @param  array<string, mixed>  $config
+ */
+function managerForRequest(Store $session, array $config = [], int|string|null $userId = null): CartManager
 {
     $container = new Container;
     $container->instance('session', $session);
-    $container->instance('config', new class($driver)
+    $container->instance('events', new Dispatcher);
+    $container->instance('config', new Repository(['cart' => ['driver' => 'session', ...$config]]));
+    $container->instance('auth', new class($userId)
     {
-        public function __construct(private string $driver) {}
+        public function __construct(private int|string|null $userId) {}
 
-        public function get(string $key, mixed $default = null): mixed
+        public function guard(string $name): object
         {
-            return match ($key) {
-                'cart.driver' => $this->driver,
-                'cart.storage.database' => [
-                    'model' => MockCartModel::class,
-                    'id' => 'session_id',
-                    'items' => 'items',
-                    'conditions' => 'conditions',
-                ],
-                default => $default,
+            $id = $name === 'web' ? $this->userId : null;
+
+            return new class($id)
+            {
+                public function __construct(private int|string|null $id) {}
+
+                public function id(): int|string|null
+                {
+                    return $this->id;
+                }
             };
         }
     });
 
-    return new Cart(
-        (new CartManager($container))->driver(),
-        new Dispatcher,
-        'cart'
-    );
+    return new CartManager($container);
 }
+
+function cartForRequest(Store $session, string $driver = 'session'): Cart
+{
+    return managerForRequest($session, ['driver' => $driver])->cart();
+}
+
+function user(int $id): User
+{
+    return (new User)->forceFill(['id' => $id]);
+}
+
+afterEach(fn () => Cart::resolveKeyUsing(null));
 
 function startedSession(?string $id = null): Store
 {
@@ -73,7 +89,7 @@ test('a session cart saved by 3.x is not read', function () {
     $cart = cartForRequest($session);
 
     expect($cart->isEmpty())->toBeTrue();
-    expect($cart->getSessionKey())->not->toBe('cart_from_3_1');
+    expect($cart->key())->not->toBe('cart_from_3_1');
 });
 
 test('a new session starts with an empty cart', function () {
@@ -109,20 +125,111 @@ test('replaying the session id from before login does not reach the cart', funct
     $replayed = cartForRequest(startedSession($idBeforeLogin), 'database');
 
     expect($replayed->isEmpty())->toBeTrue();
-    expect(MockCartModel::count())->toBe(1);
+    expect(StoredCart::count())->toBe(1);
 });
 
-test('a database cart saved by 3.x is not read', function () {
+test('a logged-in user keeps the session cart unless carts are kept by user', function () {
     $session = startedSession();
-    $session->put('cart_session_key', 'cart_from_3_1');
 
-    foreach ([$session->getId(), 'cart_from_3_1'] as $key) {
-        MockCartModel::create([
-            'session_id' => $key,
-            'items' => [1 => ['id' => 1, 'name' => 'Sample Item', 'price' => 1000, 'quantity' => 1, 'attributes' => [], 'conditions' => []]],
-            'conditions' => [],
-        ]);
-    }
+    $guest = managerForRequest($session);
+    $loggedIn = managerForRequest($session, userId: 5);
 
-    expect(cartForRequest($session, 'database')->isEmpty())->toBeTrue();
+    expect($loggedIn->key())->toBe($guest->key())
+        ->and($loggedIn->userKey())->toBeNull();
+});
+
+describe('carts kept by user', function () {
+    beforeEach(function () {
+        $this->config = ['driver' => 'database', 'user_carts' => true];
+    });
+
+    test('a user reaches the same cart from any session, and nobody else reaches it', function () {
+        managerForRequest(startedSession(), $this->config, userId: 5)->cart()->add(1, 'Shirt', 3000, 1);
+
+        $sameUser = managerForRequest(startedSession(), $this->config, userId: 5)->cart();
+        $otherUser = managerForRequest(startedSession(), $this->config, userId: 6)->cart();
+        $guest = managerForRequest(startedSession(), $this->config)->cart();
+
+        expect($sameUser->has(1))->toBeTrue()
+            ->and($otherUser->isEmpty())->toBeTrue()
+            ->and($guest->isEmpty())->toBeTrue()
+            ->and($sameUser->key())->toBe('user:web:5')
+            ->and($otherUser->key())->toBe('user:web:6');
+    });
+
+    test('logging out leaves the user\'s cart behind', function () {
+        $session = startedSession();
+
+        managerForRequest($session, $this->config, userId: 5)->cart()->add(1, 'Shirt', 3000, 1);
+
+        expect(managerForRequest($session, $this->config)->cart()->isEmpty())->toBeTrue();
+    });
+
+    test('a user on another guard does not get a user cart', function () {
+        $session = startedSession();
+
+        $manager = managerForRequest($session, [...$this->config, 'guard' => 'admin'], userId: 5);
+
+        expect($manager->userKey())->toBeNull()
+            ->and($manager->key())->toStartWith('cart_');
+    });
+
+    test('a guest key can never be a user key', function () {
+        $manager = managerForRequest(startedSession(), $this->config);
+
+        expect($manager->guestKey())->not->toContain(':')
+            ->and($manager->userKey(user(5)))->toBe('user:web:5');
+    });
+
+    test('what a guest added is merged into the user\'s cart at login, for every named cart', function () {
+        managerForRequest(startedSession(), $this->config, userId: 5)->cart()->add(1, 'Shirt', 3000, 1);
+
+        $session = startedSession();
+        $guest = managerForRequest($session, $this->config);
+        $guest->cart()->add(1, 'Shirt', 3000, 2);
+        $guest->cart()->add(2, 'Hat', 1500, 1);
+        $guest->cart()->instance('wishlist')->add(3, 'Socks', 500, 1);
+        $guestKey = $guest->guestKey();
+
+        $guest->mergeGuestCartInto(user(5));
+
+        $cart = managerForRequest($session, $this->config, userId: 5)->cart();
+
+        expect($cart->get(1)->quantity)->toBe(3)
+            ->and($cart->has(2))->toBeTrue()
+            ->and($cart->instance('wishlist')->has(3))->toBeTrue()
+            ->and(StoredCart::pluck('key')->all())->toBe(['user:web:5'])
+            ->and($cart->forKey($guestKey)->isEmpty())->toBeTrue();
+    });
+
+    test('another user\'s cart is not touched by a merge', function () {
+        managerForRequest(startedSession(), $this->config, userId: 6)->cart()->add(9, 'Theirs', 100, 1);
+
+        $guest = managerForRequest(startedSession(), $this->config);
+        $guest->cart()->add(1, 'Shirt', 3000, 1);
+        $guest->mergeGuestCartInto(user(5));
+
+        expect(managerForRequest(startedSession(), $this->config, userId: 6)->cart()->items()->keys()->all())->toBe([9]);
+    });
+});
+
+test('nothing is merged at login unless carts are kept by user', function () {
+    $session = startedSession();
+    $manager = managerForRequest($session, ['driver' => 'database']);
+    $manager->cart()->add(1, 'Shirt', 3000, 1);
+
+    $manager->mergeGuestCartInto(user(5));
+
+    expect($manager->cart()->has(1))->toBeTrue()
+        ->and(StoredCart::pluck('key')->all())->toBe([$manager->guestKey()]);
+});
+
+test('a custom key resolver decides the key, and null falls back to the session', function () {
+    $manager = managerForRequest(startedSession(), ['user_carts' => true], userId: 5);
+
+    Cart::resolveKeyUsing(fn () => 'tenant-7');
+    expect($manager->cart()->key())->toBe('tenant-7');
+
+    Cart::resolveKeyUsing(fn () => null);
+    expect($manager->cart()->key())->toBe('user:web:5');
 });

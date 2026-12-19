@@ -41,6 +41,21 @@ Cart::remove(455);
 Cart::clear();
 ```
 
+### Named carts and carts kept by user
+
+```php
+Cart::instance('wishlist')->add($product); // a second cart for the same visitor
+```
+
+With the database driver, publish and run the migration, and schedule `cart:prune` to delete abandoned carts:
+
+```bash
+php artisan vendor:publish --tag=cart-migrations
+php artisan migrate
+```
+
+Set `'user_carts' => true` in `config/cart.php` to store a logged-in user's cart under their user id. It then follows them between devices, and what they added as a guest is merged in at login.
+
 ### Displaying amounts
 
 `Cart::format()` turns an amount into a string. The currency and locale come from `config/cart.php`:

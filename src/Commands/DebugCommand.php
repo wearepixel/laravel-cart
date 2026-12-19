@@ -51,7 +51,7 @@ class DebugCommand extends Command
         $items = $cart->items();
 
         return [
-            'driver' => $cart->getDriver()->getDriverName(),
+            'driver' => class_basename($cart->driver()),
             'item_count' => $items->count(),
             'total_quantity' => (int) $cart->quantity(),
             'subtotal' => $cart->subtotal(),

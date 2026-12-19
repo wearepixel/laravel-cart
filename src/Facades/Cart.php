@@ -16,7 +16,7 @@ use Wearepixel\Cart\Testing\CartFactory;
 /**
  * @mixin \Wearepixel\Cart\Cart
  *
- * @method static CartDriver getDriver()
+ * @method static CartDriver driver()
  * @method static CartFactory fake()
  * @method static void assertContains(int|string $id)
  * @method static void assertCount(int $count)
@@ -26,9 +26,12 @@ use Wearepixel\Cart\Testing\CartFactory;
  * @method static void assertConditionApplied(string $conditionName)
  * @method static void assertEmpty()
  * @method static void assertNotEmpty()
- * @method static string getSessionKey()
- * @method static void setSessionKey(string $sessionKey)
- * @method static string getInstanceName()
+ * @method static string key()
+ * @method static \Wearepixel\Cart\Cart forKey(string $key)
+ * @method static \Wearepixel\Cart\Cart instance(string $name)
+ * @method static string instanceName()
+ * @method static list<string> instances()
+ * @method static \Wearepixel\Cart\Cart merge(\Wearepixel\Cart\Cart $from)
  * @method static CartItem|null get(int|string $itemId)
  * @method static bool has(int|string $itemId)
  * @method static \Wearepixel\Cart\Cart add(string|int|array $id, string|null $name = null, int|null $price = null, int|float|null $quantity = null, array $attributes = [], Condition|array $conditions = [], string|null $associatedModel = null)
@@ -62,6 +65,9 @@ use Wearepixel\Cart\Testing\CartFactory;
  */
 class Cart extends Facade
 {
+    // The cart is rebuilt for each request, so the facade must not hold on to one.
+    protected static $cached = false;
+
     protected static function getFacadeAccessor(): string
     {
         return 'cart';

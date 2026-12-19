@@ -16,11 +16,7 @@ function makeCart(): Cart
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
     $events->shouldReceive('dispatch', 'until');
 
-    return new Cart(
-        new SessionDriver(new SessionMock, 'TESTKEY'),
-        $events,
-        'cart'
-    );
+    return new Cart(new SessionDriver(new SessionMock), $events, 'TESTKEY');
 }
 
 class TestCoupon extends Coupon
