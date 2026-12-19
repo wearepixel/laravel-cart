@@ -34,6 +34,11 @@ class Cart
 
     protected Dispatcher $events;
 
+    /**
+     * @var (Closure(int, string, string): string)|null
+     */
+    private static ?Closure $formatter = null;
+
     protected string $instanceName;
 
     protected mixed $currentItemId;
@@ -505,7 +510,7 @@ class Cart
 
     public function subtotalWithoutConditions(): int
     {
-        return $this->items()->sum(fn (CartItem $item) => $item->subtotal());
+        return Money::whole($this->items()->sum(fn (CartItem $item) => $item->subtotal()));
     }
 
     public function subtotal(): int
@@ -535,7 +540,7 @@ class Cart
     {
         $conditionValues = [];
 
-        $lineTotals = $this->items()->sum(fn (CartItem $item) => $item->total());
+        $lineTotals = Money::whole($this->items()->sum(fn (CartItem $item) => $item->total()));
 
         $apply = function (ConditionTarget $target, int $amount) use (&$conditionValues): int {
             $conditions = $this->conditions()
@@ -553,6 +558,33 @@ class Cart
         $total = $apply(ConditionTarget::Total, $subTotal);
 
         return ['subtotal' => $subTotal, 'total' => $total, 'conditionValues' => $conditionValues];
+    }
+
+    /**
+     * An amount in minor units as a string for display, such as "$30.00" for 3000.
+     *
+     * The currency and locale default to the cart.currency and cart.locale config values.
+     */
+    public function format(int $amount, ?string $currency = null, ?string $locale = null): string
+    {
+        $currency ??= config('cart.currency', 'USD');
+        $locale ??= config('cart.locale') ?? app()->getLocale();
+
+        if (self::$formatter !== null) {
+            return (self::$formatter)($amount, $currency, $locale);
+        }
+
+        return Money::format($amount, $currency, $locale);
+    }
+
+    /**
+     * Replaces how Cart::format() turns an amount into a string. Pass null to restore the default.
+     *
+     * @param  (Closure(int $amount, string $currency, string $locale): string)|null  $formatter
+     */
+    public static function formatUsing(?Closure $formatter): void
+    {
+        self::$formatter = $formatter;
     }
 
     public function quantity(): int|float

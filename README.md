@@ -41,6 +41,28 @@ Cart::remove(455);
 Cart::clear();
 ```
 
+### Displaying amounts
+
+`Cart::format()` turns an amount into a string. The currency and locale come from `config/cart.php`:
+
+```php
+// config/cart.php
+'currency' => env('CART_CURRENCY', 'USD'), // an ISO 4217 code
+'locale' => env('CART_LOCALE'),            // null uses the application's locale
+```
+
+```php
+Cart::format(Cart::total());          // "$220.00"
+Cart::format(1500, 'JPY');            // "¥1,500": the yen has no minor unit
+Cart::format(123456, 'EUR', 'de_DE'); // "1.234,56 €"
+```
+
+The default formatter needs the `intl` PHP extension. To format amounts your own way, set a formatter once, in a service provider:
+
+```php
+Cart::formatUsing(fn (int $amount, string $currency, string $locale) => '$'.number_format($amount / 100, 2));
+```
+
 The docs are for version 3 until 4.0 is released. They cover [conditions](https://wearepixel.com.au/docs/laravel-cart/v3/conditions), [storage drivers](https://wearepixel.com.au/docs/laravel-cart/v3/storage-drivers), [coupons, tax rules and shipping rates](https://wearepixel.com.au/docs/laravel-cart/v3/first-class-objects), [testing](https://wearepixel.com.au/docs/laravel-cart/v3/testing) and [Livewire and Inertia](https://wearepixel.com.au/docs/laravel-cart/v3/livewire-inertia).
 
 ## Upgrading

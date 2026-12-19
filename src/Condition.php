@@ -200,7 +200,7 @@ final class Condition implements Arrayable, JsonSerializable
     {
         $change = $this->amountFor($amount);
 
-        return $this->isDiscount ? $amount - $change : $amount + $change;
+        return $this->isDiscount ? $amount - $change : Money::whole($amount + $change);
     }
 
     public function appliesToAmount(int $amount): bool

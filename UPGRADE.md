@@ -34,7 +34,7 @@ What to change:
 - **Fixed condition values.** `'-5'` meant 5.00 off and now means 0.05 off. Write `Condition::fixed('Gift card', -500)`. A decimal such as `'-5.00'` throws `InvalidConditionException`. Percentages are unchanged, with up to four decimal places.
 - **Condition `minimum` and `maximum`.** Integers in minor units.
 - **Coupon, tax rule and shipping rate classes.** They return a `Condition`, with amounts in minor units. See [Coupon, tax rule and shipping rate classes](#coupon-tax-rule-and-shipping-rate-classes).
-- **Displaying amounts.** Format when you display, for example `Number::currency($total / 100, 'AUD')`.
+- **Displaying amounts.** Format when you display: `Cart::format($total)`. Set the `currency` and `locale` in `config/cart.php`, or pass them: `Cart::format($total, 'AUD', 'en_AU')`. `Cart::formatUsing()` replaces the formatter.
 - **Livewire.** `$cartTotal` and `$cartSubtotal` (renamed from `$cartSubTotal`) on the `HasCart` trait are integers.
 - **Test assertions.** `assertSubtotal()` (renamed from `assertSubTotal()`) and `assertTotal()` take integers and compare exactly.
 

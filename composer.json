@@ -25,6 +25,9 @@
     "illuminate/database": "^12.0|^13.0",
     "illuminate/validation": "^12.0|^13.0"
   },
+  "suggest": {
+    "ext-intl": "Needed by Cart::format() unless a formatter is set with Cart::formatUsing()."
+  },
   "require-dev": {
     "mockery/mockery": "^1.6.10",
     "laravel/pint": "^1.21",

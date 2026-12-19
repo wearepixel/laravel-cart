@@ -3,6 +3,7 @@
 use Wearepixel\Cart\Cart;
 use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\SessionDriver;
+use Wearepixel\Cart\Exceptions\AmountTooLargeException;
 use Wearepixel\Cart\Exceptions\InvalidConditionException;
 use Wearepixel\Cart\Exceptions\InvalidItemException;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
@@ -82,4 +83,49 @@ test('the active conditions are the ones the totals used', function () {
     expect($this->cart->subtotal())->toBe(5000);
     expect($this->cart->total())->toBe(5000);
     expect($this->cart->activeConditions()->keys()->all())->toBe(['Half off']);
+});
+
+test('an item whose price times quantity is too large is rejected', function () {
+    expect(fn () => $this->cart->add(1, 'Sample Item', 999_999_999_999_999, 2))
+        ->toThrow(InvalidItemException::class, 'The price times the quantity is too large.');
+
+    $this->cart->add(1, 'Sample Item', 1000, 1);
+
+    expect(fn () => $this->cart->updateQuantity(1, PHP_INT_MAX))->toThrow(InvalidItemException::class);
+
+    expect($this->cart->total())->toBe(1000);
+});
+
+test('a total too large to hold exactly throws instead of returning a wrong amount', function () {
+    $this->cart->add(1, 'Sample Item', 999_999_999_999_999, 1);
+
+    foreach (['First', 'Second'] as $name) {
+        $this->cart->condition(Condition::percentage($name, 9999));
+    }
+
+    expect(fn () => $this->cart->total())->toThrow(AmountTooLargeException::class);
+});
+
+test('a condition limited to some units is priced without counting every unit', function () {
+    $this->cart->add(1, 'Sample Item', 100, 20_000_000, [], [
+        Condition::percentage('First three', -10)->forFirst(3),
+        Condition::fixed('First ten million', -1)->forFirst(10_000_000),
+    ]);
+
+    $started = hrtime(true);
+    $total = $this->cart->get(1)->total();
+    $milliseconds = (hrtime(true) - $started) / 1e6;
+
+    expect($total)->toBe(3 * 89 + 9_999_997 * 99 + 10_000_000 * 100)
+        ->and($milliseconds)->toBeLessThan(500);
+});
+
+test('conditions limited to different numbers of units each apply to their own units', function () {
+    $this->cart->add(1, 'Sample Item', 1000, 4.5, [], [
+        Condition::fixed('First', -100)->forFirst(1),
+        Condition::fixed('First three', -50)->forFirst(3),
+        Condition::fixed('None', -999)->forFirst(0),
+    ]);
+
+    expect($this->cart->get(1)->total())->toBe(850 + 950 + 950 + 1000 + 500);
 });

@@ -59,6 +59,10 @@ final class CartItem implements Arrayable, JsonSerializable
             throw new InvalidItemException('The quantity must be at least '.self::MINIMUM_QUANTITY.'.');
         }
 
+        if ((float) $price * $quantity > Money::MAX_AMOUNT) {
+            throw new InvalidItemException('The price times the quantity is too large.');
+        }
+
         if (is_float($quantity) && floor($quantity) === $quantity) {
             $this->quantity = (int) $quantity;
         }
@@ -157,15 +161,22 @@ final class CartItem implements Arrayable, JsonSerializable
 
         $wholeUnits = (int) floor($this->quantity);
         $total = 0;
+        $unit = 1;
 
-        for ($unit = 1; $unit <= $wholeUnits; $unit++) {
-            $total += $this->priceOfUnit($unit);
+        // Units between one limit and the next share a price, so each run is priced once.
+        foreach ([...$this->conditionLimits(), $wholeUnits] as $limit) {
+            $lastOfRun = min($limit, $wholeUnits);
+
+            if ($lastOfRun >= $unit) {
+                $total = Money::whole($total + Money::multiply($this->priceOfUnit($unit), $lastOfRun - $unit + 1));
+                $unit = $lastOfRun + 1;
+            }
         }
 
         $partOfUnit = $this->quantity - $wholeUnits;
 
         if ($partOfUnit > 0) {
-            $total += Money::multiply($this->priceOfUnit($wholeUnits + 1), $partOfUnit);
+            $total = Money::whole($total + Money::multiply($this->priceOfUnit($wholeUnits + 1), $partOfUnit));
         }
 
         return $total;
@@ -195,6 +206,21 @@ final class CartItem implements Arrayable, JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function conditionLimits(): array
+    {
+        $limits = array_unique(array_filter(
+            array_map(fn (Condition $c) => $c->appliesTo, $this->conditions),
+            fn (?int $limit) => $limit !== null,
+        ));
+
+        sort($limits);
+
+        return $limits;
     }
 
     private function priceOfUnit(int $unit, bool $ignoreLimits = false): int

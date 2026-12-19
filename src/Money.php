@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Wearepixel\Cart;
 
+use NumberFormatter;
+use RuntimeException;
+use Wearepixel\Cart\Exceptions\AmountTooLargeException;
+
 /**
  * Amounts are integers in the currency's minor unit, such as cents.
  *
@@ -28,15 +32,48 @@ final class Money
         $wholePart = intdiv($amount, $denominator) * $numerator;
         $remainder = $amount % $denominator;
 
-        return $wholePart + intdiv(2 * $remainder * $numerator + $denominator, 2 * $denominator);
+        return self::whole($wholePart + intdiv(2 * $remainder * $numerator + $denominator, 2 * $denominator));
     }
 
     public static function multiply(int $amount, int|float $quantity): int
     {
         if (is_int($quantity)) {
-            return $amount * $quantity;
+            return self::whole($amount * $quantity);
         }
 
-        return (int) round($amount * $quantity);
+        $product = round($amount * $quantity);
+
+        if (abs($product) >= PHP_INT_MAX) {
+            throw new AmountTooLargeException('The amount is too large to calculate with.');
+        }
+
+        return (int) $product;
+    }
+
+    /**
+     * Integer arithmetic that overflows gives a float, which is no longer exact.
+     *
+     * @throws AmountTooLargeException
+     */
+    public static function whole(int|float $amount): int
+    {
+        if (is_float($amount)) {
+            throw new AmountTooLargeException('The amount is too large to calculate with.');
+        }
+
+        return $amount;
+    }
+
+    public static function format(int $amount, string $currency, string $locale): string
+    {
+        if (! class_exists(NumberFormatter::class)) {
+            throw new RuntimeException('Cart::format() needs the intl PHP extension, or a formatter set with Cart::formatUsing().');
+        }
+
+        $formatter = new NumberFormatter("{$locale}@currency={$currency}", NumberFormatter::CURRENCY);
+
+        $minorUnitDigits = $formatter->getAttribute(NumberFormatter::FRACTION_DIGITS);
+
+        return $formatter->formatCurrency($amount / 10 ** $minorUnitDigits, $currency);
     }
 }
