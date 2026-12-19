@@ -12,9 +12,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\TestCase as BaseTestCase;
-use Tests\Fixtures\CartRecord;
 use Wearepixel\Cart\CartServiceProvider;
-use Wearepixel\Cart\Facades\CartFacade as Cart;
+use Wearepixel\Cart\Facades\Cart;
 
 abstract class FeatureTestCase extends BaseTestCase
 {
@@ -23,6 +22,8 @@ abstract class FeatureTestCase extends BaseTestCase
     protected const PASSWORD = 'password';
 
     public string $cartDriver = 'session';
+
+    public bool $userCarts = false;
 
     private string $storagePath;
 
@@ -59,12 +60,7 @@ abstract class FeatureTestCase extends BaseTestCase
             'session.files' => $this->storagePath.'/sessions',
             'auth.providers.users.model' => User::class,
             'cart.driver' => $this->cartDriver,
-            'cart.storage.database' => [
-                'model' => CartRecord::class,
-                'id' => 'session_id',
-                'items' => 'items',
-                'conditions' => 'conditions',
-            ],
+            'cart.user_carts' => $this->userCarts,
         ]);
     }
 
@@ -72,7 +68,7 @@ abstract class FeatureTestCase extends BaseTestCase
     {
         $router->middleware('web')->group(function ($router) {
             $router->post('/cart/items', function () {
-                Cart::add(1, 'Shirt', 30.00, 1);
+                Cart::add(1, 'Shirt', 3000, 1);
 
                 return response()->noContent();
             });
@@ -85,9 +81,17 @@ abstract class FeatureTestCase extends BaseTestCase
                 return response()->noContent();
             });
 
+            $router->post('/logout', function (Request $request) {
+                Auth::logout();
+
+                $request->session()->invalidate();
+
+                return response()->noContent();
+            });
+
             $router->get('/cart', fn () => [
                 'user' => Auth::user()?->email,
-                'items' => Cart::getContent()->pluck('name')->values()->all(),
+                'items' => Cart::items()->pluck('name')->values()->all(),
             ]);
         });
     }
@@ -121,13 +125,7 @@ abstract class FeatureTestCase extends BaseTestCase
             $table->timestamps();
         });
 
-        Schema::create('carts', function ($table) {
-            $table->id();
-            $table->string('session_id')->unique();
-            $table->json('items')->nullable();
-            $table->json('conditions')->nullable();
-            $table->timestamps();
-        });
+        (require __DIR__.'/../database/migrations/2026_12_19_000000_create_stored_carts_table.php')->up();
 
         User::forceCreate([
             'name' => 'Shopper',

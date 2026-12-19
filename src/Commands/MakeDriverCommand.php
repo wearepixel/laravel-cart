@@ -60,63 +60,20 @@ use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 
 class {$className} implements CartDriver
 {
-    private string \$sessionKey;
-
-    public function __construct(string \$sessionKey)
+    public function get(string \$key): array
     {
-        \$this->sessionKey = \$sessionKey;
-    }
-
-    public function getSessionKey(): string
-    {
-        return \$this->sessionKey;
-    }
-
-    public function setSessionKey(string \$sessionKey): void
-    {
-        \$this->sessionKey = \$sessionKey;
-    }
-
-    public function getDriverName(): string
-    {
-        return 'custom';
-    }
-
-    public function getItems(): array
-    {
-        // TODO: retrieve items from your storage backend
+        // TODO: return what put() stored under this key, or [] when there is nothing
         return [];
     }
 
-    public function putItems(array \$items): void
+    public function put(string \$key, array \$carts): void
     {
-        // TODO: persist items to your storage backend
+        // TODO: store the array under this key
     }
 
-    public function getConditions(): array
+    public function forget(string \$key): void
     {
-        // TODO: retrieve conditions from your storage backend
-        return [];
-    }
-
-    public function putConditions(array \$conditions): void
-    {
-        // TODO: persist conditions to your storage backend
-    }
-
-    public function clearItems(): void
-    {
-        // TODO: remove only items from your storage backend
-    }
-
-    public function flush(): void
-    {
-        // TODO: remove both items and conditions from your storage backend
-    }
-
-    public function getSessionModel(): mixed
-    {
-        return null;
+        // TODO: delete what is stored under this key
     }
 }
 PHP;

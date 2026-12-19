@@ -5,78 +5,48 @@ declare(strict_types=1);
 namespace Wearepixel\Cart\Drivers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
+use Wearepixel\Cart\Models\StoredCart;
 
 class DatabaseDriver implements CartDriver
 {
-    private Model $model;
+    /**
+     * @var array<string, Model>
+     */
+    private array $records = [];
 
-    public function __construct(
-        private string $modelClass,
-        private string $idColumn,
-        private string $itemsColumn,
-        private string $conditionsColumn,
-        private string $sessionKey,
-    ) {
-        $this->model = (new $modelClass)->firstOrNew([$idColumn => $sessionKey]);
-        $this->model[$itemsColumn] ??= [];
-        $this->model[$conditionsColumn] ??= [];
+    /**
+     * @param  class-string<Model>  $model  A model with a unique "key" column and a "content" column cast to an array.
+     */
+    public function __construct(private string $model = StoredCart::class) {}
+
+    public function get(string $key): array
+    {
+        return $this->record($key)->getAttribute('content') ?? [];
     }
 
-    public function getSessionKey(): string
+    public function put(string $key, array $carts): void
     {
-        return $this->sessionKey;
+        try {
+            $this->record($key)->setAttribute('content', $carts)->save();
+        } catch (UniqueConstraintViolationException) {
+            // Another request stored this key's first cart between our read and our write.
+            unset($this->records[$key]);
+
+            $this->record($key)->setAttribute('content', $carts)->save();
+        }
     }
 
-    public function setSessionKey(string $sessionKey): void
+    public function forget(string $key): void
     {
-        $this->sessionKey = $sessionKey;
-        $this->model[$this->idColumn] = $sessionKey;
-        $this->model->save();
+        $this->record($key)->delete();
+
+        unset($this->records[$key]);
     }
 
-    public function getDriverName(): string
+    private function record(string $key): Model
     {
-        return 'database';
-    }
-
-    public function getItems(): array
-    {
-        return $this->model[$this->itemsColumn] ?? [];
-    }
-
-    public function putItems(array $items): void
-    {
-        $this->model[$this->itemsColumn] = $items;
-        $this->model->save();
-    }
-
-    public function getConditions(): array
-    {
-        return $this->model[$this->conditionsColumn] ?? [];
-    }
-
-    public function putConditions(array $conditions): void
-    {
-        $this->model[$this->conditionsColumn] = $conditions;
-        $this->model->save();
-    }
-
-    public function clearItems(): void
-    {
-        $this->model[$this->itemsColumn] = [];
-        $this->model->save();
-    }
-
-    public function flush(): void
-    {
-        $this->model->delete();
-        $this->model[$this->itemsColumn] = [];
-        $this->model[$this->conditionsColumn] = [];
-    }
-
-    public function getSessionModel(): mixed
-    {
-        return $this->model;
+        return $this->records[$key] ??= $this->model::query()->firstOrNew(['key' => $key]);
     }
 }

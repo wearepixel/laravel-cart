@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Exceptions\InvalidShippingRateException;
 use Wearepixel\Cart\Shipping\ShippingRate;
 
 class FlatRateShipping extends ShippingRate
 {
-    protected string $name = 'Standard Shipping';
-    protected string $value = '+10';
+    protected function condition(): Condition
+    {
+        return Condition::fixed('Standard Shipping', 1000)->onTotal();
+    }
 
     public function isApplicable(): bool
     {
@@ -19,8 +21,10 @@ class FlatRateShipping extends ShippingRate
 
 class FreeShipping extends ShippingRate
 {
-    protected string $name = 'Free Shipping';
-    protected string $value = '+0';
+    protected function condition(): Condition
+    {
+        return Condition::fixed('Free Shipping', 0)->onTotal();
+    }
 
     public function isApplicable(): bool
     {
@@ -29,14 +33,14 @@ class FreeShipping extends ShippingRate
 }
 
 describe('ShippingRate', function () {
-    test('converts to a CartCondition', function () {
+    test('converts to a Condition', function () {
         $condition = (new FlatRateShipping)->toCondition();
 
-        expect($condition)->toBeInstanceOf(CartCondition::class);
-        expect($condition->getName())->toBe('Standard Shipping');
-        expect($condition->getValue())->toBe('+10');
-        expect($condition->getType())->toBe('shipping');
-        expect($condition->getTarget())->toBe('total');
+        expect($condition)->toBeInstanceOf(Condition::class);
+        expect($condition->name)->toBe('Standard Shipping');
+        expect($condition->value)->toBe('1000');
+        expect($condition->type)->toBe('shipping');
+        expect($condition->target->value)->toBe('total');
     });
 
     test('isApplicable() returning false causes toCondition() to throw', function () {
@@ -47,9 +51,10 @@ describe('ShippingRate', function () {
     test('supports subtotal as target', function () {
         $rate = new class extends ShippingRate
         {
-            protected string $name = 'Express';
-            protected string $value = '+25';
-            protected string $target = 'subtotal';
+            protected function condition(): Condition
+            {
+                return Condition::fixed('Express', 2500);
+            }
 
             public function isApplicable(): bool
             {
@@ -57,15 +62,16 @@ describe('ShippingRate', function () {
             }
         };
 
-        expect($rate->toCondition()->getTarget())->toBe('subtotal');
+        expect($rate->toCondition()->target->value)->toBe('subtotal');
     });
 
     test('supports maximum free shipping threshold', function () {
         $rate = new class extends ShippingRate
         {
-            protected string $name = 'Conditional Shipping';
-            protected string $value = '+15';
-            protected ?float $maximum = 100.0;
+            protected function condition(): Condition
+            {
+                return Condition::fixed('Conditional Shipping', 1500)->onTotal()->maximum(10000);
+            }
 
             public function isApplicable(): bool
             {
@@ -73,6 +79,6 @@ describe('ShippingRate', function () {
             }
         };
 
-        expect($rate->toCondition()->getMaximum())->toBe(100.0);
+        expect($rate->toCondition()->maximum)->toBe(10000);
     });
 });

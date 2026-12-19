@@ -18,19 +18,22 @@
     }
   ],
   "require": {
-    "php": ">=8.3",
-    "illuminate/support": "^11.0|^12.0|^13.0",
-    "illuminate/auth": "^11.0|^12.0|^13.0",
-    "illuminate/container": "^11.0|^12.0|^13.0",
-    "illuminate/database": "^11.0|^12.0|^13.0",
-    "illuminate/validation": "^11.0|^12.0|^13.0"
+    "php": "^8.4",
+    "illuminate/support": "^12.0|^13.0",
+    "illuminate/auth": "^12.0|^13.0",
+    "illuminate/container": "^12.0|^13.0",
+    "illuminate/database": "^12.0|^13.0",
+    "illuminate/validation": "^12.0|^13.0"
+  },
+  "suggest": {
+    "ext-intl": "Needed by Cart::format() unless a formatter is set with Cart::formatUsing()."
   },
   "require-dev": {
     "mockery/mockery": "^1.6.10",
     "laravel/pint": "^1.21",
     "pestphp/pest": "^4.7",
     "phpstan/phpstan": "2.2.x-dev",
-    "orchestra/testbench": "^9.0|^10.0|^11.0"
+    "orchestra/testbench": "^10.0|^11.0"
   },
   "autoload": {
     "psr-4": {
@@ -50,7 +53,7 @@
         "Wearepixel\\Cart\\CartServiceProvider"
       ],
       "aliases": {
-        "Cart": "Wearepixel\\Cart\\Facades\\CartFacade"
+        "Cart": "Wearepixel\\Cart\\Facades\\Cart"
       }
     }
   },

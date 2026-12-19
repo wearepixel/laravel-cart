@@ -41,11 +41,10 @@ class TestCase extends BaseTestCase
     {
         $schema = $this->db->schema();
 
-        $schema->create('carts', function (Blueprint $table) {
+        $schema->create('stored_carts', function (Blueprint $table) {
             $table->id();
-            $table->string('session_id');
-            $table->text('items');
-            $table->text('conditions');
+            $table->string('key')->unique();
+            $table->json('content');
             $table->timestamps();
         });
     }

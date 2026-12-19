@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Exceptions\InvalidTaxRuleException;
 use Wearepixel\Cart\Tax\TaxRule;
 
 class AuGst extends TaxRule
 {
-    protected string $name = 'GST';
-    protected string $value = '10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('GST', 10);
+    }
 
     public function isApplicable(): bool
     {
@@ -19,8 +21,10 @@ class AuGst extends TaxRule
 
 class NotApplicableTax extends TaxRule
 {
-    protected string $name = 'VAT';
-    protected string $value = '20%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('VAT', 20);
+    }
 
     public function isApplicable(): bool
     {
@@ -29,14 +33,14 @@ class NotApplicableTax extends TaxRule
 }
 
 describe('TaxRule', function () {
-    test('converts to a CartCondition', function () {
+    test('converts to a Condition', function () {
         $condition = (new AuGst)->toCondition();
 
-        expect($condition)->toBeInstanceOf(CartCondition::class);
-        expect($condition->getName())->toBe('GST');
-        expect($condition->getValue())->toBe('10%');
-        expect($condition->getType())->toBe('tax');
-        expect($condition->getTarget())->toBe('subtotal');
+        expect($condition)->toBeInstanceOf(Condition::class);
+        expect($condition->name)->toBe('GST');
+        expect($condition->value)->toBe('10%');
+        expect($condition->type)->toBe('tax');
+        expect($condition->target->value)->toBe('subtotal');
     });
 
     test('isApplicable() returning false causes toCondition() to throw', function () {
@@ -47,9 +51,10 @@ describe('TaxRule', function () {
     test('supports total as target', function () {
         $tax = new class extends TaxRule
         {
-            protected string $name = 'Sales Tax';
-            protected string $value = '8%';
-            protected string $target = 'total';
+            protected function condition(): Condition
+            {
+                return Condition::percentage('Sales Tax', 8)->onTotal();
+            }
 
             public function isApplicable(): bool
             {
@@ -57,15 +62,16 @@ describe('TaxRule', function () {
             }
         };
 
-        expect($tax->toCondition()->getTarget())->toBe('total');
+        expect($tax->toCondition()->target->value)->toBe('total');
     });
 
     test('supports minimum threshold', function () {
         $tax = new class extends TaxRule
         {
-            protected string $name = 'Luxury Tax';
-            protected string $value = '15%';
-            protected ?float $minimum = 500.0;
+            protected function condition(): Condition
+            {
+                return Condition::percentage('Luxury Tax', 15)->minimum(50000);
+            }
 
             public function isApplicable(): bool
             {
@@ -73,6 +79,6 @@ describe('TaxRule', function () {
             }
         };
 
-        expect($tax->toCondition()->getMinimum())->toBe(500.0);
+        expect($tax->toCondition()->minimum)->toBe(50000);
     });
 });
