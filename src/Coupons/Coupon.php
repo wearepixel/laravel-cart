@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Wearepixel\Cart\Coupons;
 
-use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\Contracts\CartConditionable;
+use Wearepixel\Cart\Condition;
+use Wearepixel\Cart\Contracts\Conditionable;
 use Wearepixel\Cart\Exceptions\InvalidCouponException;
 
-abstract class Coupon implements CartConditionable
+abstract class Coupon implements Conditionable
 {
     protected string $code;
 
@@ -16,9 +16,9 @@ abstract class Coupon implements CartConditionable
 
     protected string $target = 'subtotal';
 
-    protected ?float $minimum = null;
+    protected ?int $minimum = null;
 
-    protected ?float $maximum = null;
+    protected ?int $maximum = null;
 
     abstract public function isValid(): bool;
 
@@ -27,7 +27,7 @@ abstract class Coupon implements CartConditionable
         return $this->code;
     }
 
-    public function toCondition(): CartCondition
+    public function toCondition(): Condition
     {
         if (! $this->isValid()) {
             throw new InvalidCouponException("Coupon [{$this->code}] is not valid.");
@@ -48,6 +48,6 @@ abstract class Coupon implements CartConditionable
             $data['maximum'] = $this->maximum;
         }
 
-        return new CartCondition($data);
+        return Condition::fromArray($data);
     }
 }

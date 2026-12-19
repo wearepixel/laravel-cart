@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
+
+### Changed
+
+- **Breaking:** every amount is an integer in minor units, such as cents. Prices, fixed condition values, `minimum` and `maximum` are integers, and totals are returned as integers
+- **Breaking:** a percentage is rounded half away from zero when each condition is applied, not once at the end
+- **Breaking:** an item with a float, string or missing price is rejected with `InvalidItemException`
+- **Breaking:** requires PHP 8.4 and Laravel 12 or 13
+
+- **Breaking:** carts saved by 3.x are not read, because their amounts are floats
+- **Breaking:** `Cart::update()` rejects a quantity below 0.1 and an item condition that is not valid
+- A whole quantity is stored as an integer
+
+- **Breaking:** cart items are typed, read-only `CartItem` objects. `ItemCollection`, array access on items and `Cart::removeInvalidItems()` are gone
+- **Breaking:** `Cart::update()` rejects a field an item does not have
+
+- **Breaking:** `CartCondition` is `Condition`: immutable, with typed read-only properties, built with `Condition::percentage()` or `Condition::fixed()` and chained methods such as `->onTotal()` and `->minimum()`. `Condition::fromArray()` reads the array shape `new CartCondition([...])` took
+- **Breaking:** the `get` prefixes are gone from `Cart` and `CartItem`: `Cart::items()`, `subtotal()`, `total()`, `quantity()`, `conditions()`, `findCondition()`, `conditionValue()`, and `$item->subtotal()`, `unitPrice()` and `total()`. The full list is in UPGRADE.md
+- **Breaking:** `Cart::getConditions()` with its two boolean arguments is split into `Cart::conditions()` and `Cart::activeConditions()`
+- **Breaking:** the facade class is `Facades\Cart`, renamed from `Facades\CartFacade`. The `Cart` alias is unchanged
+- **Breaking:** `Cart::condition()`, `Cart::add()` and `Cart::update()` only accept `Condition` objects, and a condition target other than `subtotal` or `total` is rejected
+
+- **Breaking:** the `LaravelCart.*` string events are classes in `Wearepixel\Cart\Events`, such as `ItemAdded` and `CartCleared`, carrying the cart and the `CartItem`. The remove events carry the item, not its id
+- **Breaking:** `Cart::remove()` returns `false` for an id that is not in the cart
+
+### Added
+
+- `ConditionTarget` enum
+
+### Removed
+
+- **Breaking:** `CartCondition::setValue()`, `setOrder()` and `getCalculatedValue()` with no argument
+- **Breaking:** the `Validators` classes
+- **Breaking:** the `format_numbers`, `decimals` and `round_mode` config keys and the `$formatted` argument of the amount methods
+- **Breaking:** `Cart::setConfig()` and the config argument of the `Cart` constructor
+- **Breaking:** the `LaravelCart.Created` event
+
+### Fixed
+
+- `Cart::conditionValue()` (was `getCalculatedValueForCondition()`) returns the amount the condition changed the cart by. It ignored item conditions, `minimum`, `maximum` and the condition's target
+- `Cart::activeConditions()` (was `getConditions(active: true)`) returns the conditions the totals used
+- A condition with `applies_to` charges for the part of a unit left over in a fractional quantity
+
 ## [3.1.0] - 2026-12-19
 
 ### Changed

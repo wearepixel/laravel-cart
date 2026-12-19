@@ -8,13 +8,12 @@ use Wearepixel\Cart\Tests\Helpers\SessionMock;
 function makeCartForInertia(): Cart
 {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     return new Cart(
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
-        'cart',
-        require __DIR__.'/../../Helpers/ConfigMock.php',
+        'cart'
     );
 }
 
@@ -26,14 +25,14 @@ afterEach(fn () => Mockery::close());
 
 describe('ShareCartWithInertia', function () {
     test('data() returns items, total, subtotal, and count', function () {
-        $this->cart->add(1, 'Widget', 50.00, 2);
+        $this->cart->add(1, 'Widget', 5000, 2);
 
         $data = ShareCartWithInertia::data($this->cart);
 
         expect($data)->toHaveKeys(['items', 'total', 'subtotal', 'count']);
         expect($data['count'])->toBe(2);
-        expect($data['subtotal'])->toBe(100.00);
-        expect($data['total'])->toBe(100.00);
+        expect($data['subtotal'])->toBe(10000);
+        expect($data['total'])->toBe(10000);
     });
 
     test('data() returns empty state when cart is empty', function () {
@@ -44,7 +43,7 @@ describe('ShareCartWithInertia', function () {
     });
 
     test('data() items are plain arrays suitable for JSON serialization', function () {
-        $this->cart->add(1, 'Widget', 50.00, 1);
+        $this->cart->add(1, 'Widget', 5000, 1);
 
         $data = ShareCartWithInertia::data($this->cart);
 

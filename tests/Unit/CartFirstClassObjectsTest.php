@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Exceptions\InvalidCouponException;
@@ -14,13 +14,12 @@ use Wearepixel\Cart\Tests\Helpers\SessionMock;
 function makeCart(): Cart
 {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     return new Cart(
         new SessionDriver(new SessionMock, 'TESTKEY'),
         $events,
-        'cart',
-        require __DIR__.'/../Helpers/ConfigMock.php',
+        'cart'
     );
 }
 
@@ -60,7 +59,7 @@ class TestTax extends TaxRule
 class TestShipping extends ShippingRate
 {
     protected string $name = 'Flat Rate';
-    protected string $value = '+10';
+    protected string $value = '+1000';
 
     public function isApplicable(): bool
     {
@@ -70,7 +69,7 @@ class TestShipping extends ShippingRate
 
 beforeEach(function () {
     $this->cart = makeCart();
-    $this->cart->add(1, 'Widget', 100.00, 1);
+    $this->cart->add(1, 'Widget', 10000, 1);
 });
 
 afterEach(fn () => Mockery::close());
@@ -79,8 +78,8 @@ describe('Cart first-class objects', function () {
     test('Cart::coupon() applies condition from a Coupon instance', function () {
         $this->cart->coupon(new TestCoupon);
 
-        expect($this->cart->getCondition('SAVE10'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getSubTotal())->toEqual(90.00);
+        expect($this->cart->findCondition('SAVE10'))->toBeInstanceOf(Condition::class);
+        expect($this->cart->subtotal())->toEqual(9000);
     });
 
     test('Cart::coupon() throws when coupon is invalid', function () {
@@ -91,26 +90,21 @@ describe('Cart first-class objects', function () {
     test('Cart::tax() applies condition from a TaxRule instance', function () {
         $this->cart->tax(new TestTax);
 
-        expect($this->cart->getCondition('GST'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getSubTotal())->toEqual(110.00);
+        expect($this->cart->findCondition('GST'))->toBeInstanceOf(Condition::class);
+        expect($this->cart->subtotal())->toEqual(11000);
     });
 
     test('Cart::shipping() applies condition from a ShippingRate instance', function () {
         $this->cart->shipping(new TestShipping);
 
-        expect($this->cart->getCondition('Flat Rate'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getTotal())->toEqual(110.00);
+        expect($this->cart->findCondition('Flat Rate'))->toBeInstanceOf(Condition::class);
+        expect($this->cart->total())->toEqual(11000);
     });
 
     test('raw Cart::condition() still works alongside first-class objects', function () {
         $this->cart->coupon(new TestCoupon);
-        $this->cart->condition(new CartCondition([
-            'name' => 'Manual Discount',
-            'type' => 'discount',
-            'value' => '-5',
-            'target' => 'subtotal',
-        ]));
+        $this->cart->condition(Condition::fixed('Manual Discount', -500)->type('discount'));
 
-        expect($this->cart->getConditions()->count())->toBe(2);
+        expect($this->cart->conditions()->count())->toBe(2);
     });
 });
