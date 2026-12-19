@@ -14,7 +14,7 @@ use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\TestCase as BaseTestCase;
 use Tests\Fixtures\CartRecord;
 use Wearepixel\Cart\CartServiceProvider;
-use Wearepixel\Cart\Facades\CartFacade as Cart;
+use Wearepixel\Cart\Facades\Cart;
 
 abstract class FeatureTestCase extends BaseTestCase
 {
@@ -72,7 +72,7 @@ abstract class FeatureTestCase extends BaseTestCase
     {
         $router->middleware('web')->group(function ($router) {
             $router->post('/cart/items', function () {
-                Cart::add(1, 'Shirt', 30.00, 1);
+                Cart::add(1, 'Shirt', 3000, 1);
 
                 return response()->noContent();
             });
@@ -87,7 +87,7 @@ abstract class FeatureTestCase extends BaseTestCase
 
             $router->get('/cart', fn () => [
                 'user' => Auth::user()?->email,
-                'items' => Cart::getContent()->pluck('name')->values()->all(),
+                'items' => Cart::items()->pluck('name')->values()->all(),
             ]);
         });
     }

@@ -25,6 +25,6 @@ describe('MakeShippingCommand', function () {
 
     test('stub defaults target to total', function () {
         $stub = MakeShippingCommand::stub('FlatRateShipping');
-        expect($stub)->toContain("'total'");
+        expect($stub)->toContain('->onTotal()');
     });
 });

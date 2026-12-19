@@ -34,8 +34,7 @@ function cartForRequest(Store $session, string $driver = 'session'): Cart
     return new Cart(
         (new CartManager($container))->driver(),
         new Dispatcher,
-        'cart',
-        ['format_numbers' => false, 'decimals' => 0, 'round_mode' => 'down']
+        'cart'
     );
 }
 
@@ -51,30 +50,36 @@ test('the cart survives the session id changing at login', function () {
     $session = new Store('laravel_session', new ArraySessionHandler(10));
     $session->start();
 
-    cartForRequest($session)->add(1, 'Sample Item', 10.00, 1);
+    cartForRequest($session)->add(1, 'Sample Item', 1000, 1);
 
     $session->migrate(true);
 
     $cart = cartForRequest($session);
 
-    expect($cart->getContent()->count())->toBe(1);
+    expect($cart->items()->count())->toBe(1);
     expect($cart->has(1))->toBeTrue();
 });
 
-test('a cart stored under the session id before upgrading is still found', function () {
-    $session = new Store('laravel_session', new ArraySessionHandler(10));
-    $session->start();
+test('a session cart saved by 3.x is not read', function () {
+    $session = startedSession();
     $session->put($session->getId().'_cart_items', [
-        1 => ['id' => 1, 'name' => 'Sample Item', 'price' => 10.00, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
+        1 => ['id' => 1, 'name' => 'Keyed by session id', 'price' => 10.00, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
+    ]);
+    $session->put('cart_session_key', 'cart_from_3_1');
+    $session->put('cart_from_3_1_cart_items', [
+        2 => ['id' => 2, 'name' => 'Keyed by the 3.1 cart key', 'price' => 1000, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
     ]);
 
-    expect(cartForRequest($session)->has(1))->toBeTrue();
+    $cart = cartForRequest($session);
+
+    expect($cart->isEmpty())->toBeTrue();
+    expect($cart->getSessionKey())->not->toBe('cart_from_3_1');
 });
 
 test('a new session starts with an empty cart', function () {
     $first = new Store('laravel_session', new ArraySessionHandler(10));
     $first->start();
-    cartForRequest($first)->add(1, 'Sample Item', 10.00, 1);
+    cartForRequest($first)->add(1, 'Sample Item', 1000, 1);
 
     $second = new Store('laravel_session', new ArraySessionHandler(10));
     $second->start();
@@ -85,7 +90,7 @@ test('a new session starts with an empty cart', function () {
 test('the cart survives the session id changing at login with the database driver', function () {
     $session = startedSession();
 
-    cartForRequest($session, 'database')->add(1, 'Sample Item', 10.00, 1);
+    cartForRequest($session, 'database')->add(1, 'Sample Item', 1000, 1);
 
     $session->migrate(true);
 
@@ -96,10 +101,10 @@ test('replaying the session id from before login does not reach the cart', funct
     $session = startedSession();
     $idBeforeLogin = $session->getId();
 
-    cartForRequest($session, 'database')->add(1, 'Sample Item', 10.00, 1);
+    cartForRequest($session, 'database')->add(1, 'Sample Item', 1000, 1);
 
     $session->migrate(true);
-    cartForRequest($session, 'database')->add(2, 'Bought After Login', 20.00, 1);
+    cartForRequest($session, 'database')->add(2, 'Bought After Login', 2000, 1);
 
     $replayed = cartForRequest(startedSession($idBeforeLogin), 'database');
 
@@ -107,17 +112,17 @@ test('replaying the session id from before login does not reach the cart', funct
     expect(MockCartModel::count())->toBe(1);
 });
 
-test('a database cart stored under the session id before upgrading is moved to the new key', function () {
+test('a database cart saved by 3.x is not read', function () {
     $session = startedSession();
-    MockCartModel::create([
-        'session_id' => $session->getId(),
-        'items' => [1 => ['id' => 1, 'name' => 'Sample Item', 'price' => 10.00, 'quantity' => 1, 'attributes' => [], 'conditions' => []]],
-        'conditions' => [],
-    ]);
+    $session->put('cart_session_key', 'cart_from_3_1');
 
-    $cart = cartForRequest($session, 'database');
+    foreach ([$session->getId(), 'cart_from_3_1'] as $key) {
+        MockCartModel::create([
+            'session_id' => $key,
+            'items' => [1 => ['id' => 1, 'name' => 'Sample Item', 'price' => 1000, 'quantity' => 1, 'attributes' => [], 'conditions' => []]],
+            'conditions' => [],
+        ]);
+    }
 
-    expect($cart->has(1))->toBeTrue();
-    expect($cart->getSessionKey())->not->toBe($session->getId());
-    expect(MockCartModel::where('session_id', $session->getId())->exists())->toBeFalse();
+    expect(cartForRequest($session, 'database')->isEmpty())->toBeTrue();
 });

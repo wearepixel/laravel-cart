@@ -24,7 +24,7 @@ describe('SessionDriver', function () {
     });
 
     test('stores and retrieves items', function () {
-        $items = [['id' => 1, 'name' => 'Widget', 'price' => 10.0]];
+        $items = [['id' => 1, 'name' => 'Widget', 'price' => 1000]];
         $this->driver->putItems($items);
         expect($this->driver->getItems())->toBe($items);
     });
