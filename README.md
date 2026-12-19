@@ -35,7 +35,8 @@ Cart::condition(Condition::percentage('GST', 10)->type('tax'));
 Cart::subtotal(); // 22000
 Cart::total();    // 22000
 
-Cart::update(455, ['quantity' => 1]); // adds 1, so the quantity is now 3
+Cart::increment(455);         // the quantity is now 3
+Cart::updateQuantity(455, 1); // and now 1
 Cart::remove(455);
 Cart::clear();
 ```

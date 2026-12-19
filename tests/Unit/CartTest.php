@@ -273,9 +273,9 @@ describe('cart', function () {
         // when cart's item quantity is updated, the subtotal should be updated as well
         $this->cart->update(1, [
             'name' => 'Magic The Gathering Card Packs',
-            'quantity' => 2,
             'price' => 1020,
         ]);
+        $this->cart->increment(1, 2);
 
         $item = $this->cart->get(1);
 
@@ -302,12 +302,7 @@ describe('cart', function () {
         expect($item->quantity)->toEqual(7.8, 'Item quantity should be 7.8');
 
         // when cart's item quantity is updated, the subtotal should be updated as well
-        $this->cart->update(1, [
-            'quantity' => [
-                'relative' => true,
-                'value' => 2.1,
-            ],
-        ]);
+        $this->cart->increment(1, 2.1);
 
         $item = $this->cart->get(1);
 
@@ -396,9 +391,9 @@ test('cart update existing item', function () {
     // when cart's item quantity is updated, the subtotal should be updated as well
     $this->cart->update(456, [
         'name' => 'Renamed',
-        'quantity' => 2,
         'price' => 10500,
     ]);
+    $this->cart->increment(456, 2);
 
     $item = $this->cart->get($itemIdToEvaluate);
     expect($item->name)->toEqual('Renamed', 'Item name should be "Renamed"');
@@ -406,7 +401,7 @@ test('cart update existing item', function () {
     expect($item->quantity)->toEqual(5, 'Item quantity should be 2');
 });
 
-test('cart update existing item with quantity as array and not relative', function () {
+test('updateQuantity sets the quantity', function () {
     $items = [
         [
             'id' => 456,
@@ -423,12 +418,7 @@ test('cart update existing item with quantity as array and not relative', functi
     $item = $this->cart->get($itemIdToEvaluate);
     expect($item->quantity)->toEqual(3, 'Item quantity should be 3');
 
-    // now by default when an update takes place and the quantity attribute
-    // is present, it will evaluate for arithmetic operation if the quantity
-    // should be incremented or decremented, we should also allow the quantity
-    // value to be in array format and provide a field if the quantity should not be
-    // treated as relative to Item quantity current value
-    $this->cart->update($itemIdToEvaluate, ['quantity' => ['relative' => false, 'value' => 5]]);
+    $this->cart->updateQuantity($itemIdToEvaluate, 5);
 
     $item = $this->cart->get($itemIdToEvaluate);
     expect($item->quantity)->toEqual(5, 'Item quantity should be 5');
@@ -530,7 +520,7 @@ test('sub total when item quantity is updated', function () {
         ->toBe(27322, 'Cart should have sub total of 273.22');
 
     // when cart's item quantity is updated, the subtotal should be updated as well
-    $this->cart->update(456, ['quantity' => 2]);
+    $this->cart->increment(456, 2);
 
     expect($this->cart->subtotal())->toEqual(40920, 'Cart should have sub total of 409.2');
 });
@@ -559,7 +549,7 @@ test('sub total when item quantity is updated by reduced', function () {
         ->toBe(27322, 'Cart should have sub total of 273.22');
 
     // when cart's item quantity is updated, the subtotal should be updated as well
-    $this->cart->update(456, ['quantity' => -1]);
+    $this->cart->decrement(456);
 
     // get the item to be evaluated
     $item = $this->cart->get(456);
@@ -568,37 +558,45 @@ test('sub total when item quantity is updated by reduced', function () {
     expect($this->cart->subtotal())->toEqual(20523, 'Cart should have sub total of 205.23');
 });
 
-test('item quantity update by reduced should not reduce if quantity will result to zero', function () {
-    $items = [
-        [
-            'id' => 456,
-            'name' => 'Sample Item 1',
-            'price' => 6799,
-            'quantity' => 3,
-            'attributes' => [],
-        ],
-        [
-            'id' => 568,
-            'name' => 'Sample Item 2',
-            'price' => 6925,
-            'quantity' => 1,
-            'attributes' => [],
-        ],
-    ];
+test('taking an item\'s whole quantity removes it', function (int|float $by) {
+    $this->cart->add(456, 'Sample Item 1', 6799, 3);
+    $this->cart->add(568, 'Sample Item 2', 6925, 1);
 
-    $this->cart->add($items);
+    expect($this->cart->decrement(456, $by))->toBeTrue()
+        ->and($this->cart->has(456))->toBeFalse()
+        ->and($this->cart->subtotal())->toBe(6925);
+})->with([3, 5, 2.95]);
 
-    // get the item to be evaluated
-    $item = $this->cart->get(456);
+test('a quantity of 0 removes the item', function () {
+    $this->cart->add(456, 'Sample Item 1', 6799, 3);
 
-    // prove first we have quantity of 3
-    expect($item->quantity)->toEqual(3, 'Item quantity of with item ID of 456 should be reduced to 3');
+    expect($this->cart->updateQuantity(456, 0))->toBeTrue()
+        ->and($this->cart->has(456))->toBeFalse();
+});
 
-    // when cart's item quantity is updated, and reduced to more than the current quantity
-    // this should not work
-    $this->cart->update(456, ['quantity' => -3]);
+test('update does not take a quantity', function (mixed $quantity) {
+    $this->cart->add(456, 'Sample Item 1', 6799, 3);
 
-    expect($item->quantity)->toEqual(3, 'Item quantity of with item ID of 456 should now be reduced to 2');
+    expect(fn () => $this->cart->update(456, ['name' => 'Renamed', 'quantity' => $quantity]))
+        ->toThrow(InvalidItemException::class, 'updateQuantity()');
+
+    expect($this->cart->get(456)->quantity)->toBe(3)
+        ->and($this->cart->get(456)->name)->toBe('Sample Item 1');
+})->with([2, '-1', [['relative' => false, 'value' => 5]]]);
+
+test('a quantity cannot be changed by nothing or less', function (string $method, int|float $by) {
+    $this->cart->add(456, 'Sample Item 1', 6799, 3);
+
+    expect(fn () => $this->cart->{$method}(456, $by))->toThrow(InvalidItemException::class);
+
+    expect($this->cart->get(456)->quantity)->toBe(3);
+})->with(['increment', 'decrement'])->with([0, -2]);
+
+test('the quantity methods return false for an item that is not in the cart', function () {
+    expect($this->cart->increment(999))->toBeFalse()
+        ->and($this->cart->decrement(999))->toBeFalse()
+        ->and($this->cart->updateQuantity(999, 4))->toBeFalse()
+        ->and($this->cart->isEmpty())->toBeTrue();
 });
 
 test('clearing cart', function () {

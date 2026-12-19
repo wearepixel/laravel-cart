@@ -8,8 +8,10 @@ use Wearepixel\Cart\Tax\TaxRule;
 
 class AuGst extends TaxRule
 {
-    protected string $name = 'GST';
-    protected string $value = '10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('GST', 10);
+    }
 
     public function isApplicable(): bool
     {
@@ -19,8 +21,10 @@ class AuGst extends TaxRule
 
 class NotApplicableTax extends TaxRule
 {
-    protected string $name = 'VAT';
-    protected string $value = '20%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('VAT', 20);
+    }
 
     public function isApplicable(): bool
     {
@@ -47,9 +51,10 @@ describe('TaxRule', function () {
     test('supports total as target', function () {
         $tax = new class extends TaxRule
         {
-            protected string $name = 'Sales Tax';
-            protected string $value = '8%';
-            protected string $target = 'total';
+            protected function condition(): Condition
+            {
+                return Condition::percentage('Sales Tax', 8)->onTotal();
+            }
 
             public function isApplicable(): bool
             {
@@ -63,9 +68,10 @@ describe('TaxRule', function () {
     test('supports minimum threshold', function () {
         $tax = new class extends TaxRule
         {
-            protected string $name = 'Luxury Tax';
-            protected string $value = '15%';
-            protected ?int $minimum = 50000;
+            protected function condition(): Condition
+            {
+                return Condition::percentage('Luxury Tax', 15)->minimum(50000);
+            }
 
             public function isApplicable(): bool
             {

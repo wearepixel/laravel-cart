@@ -25,8 +25,10 @@ function makeCart(): Cart
 
 class TestCoupon extends Coupon
 {
-    protected string $code = 'SAVE10';
-    protected string $value = '-10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('SAVE10', -10);
+    }
 
     public function isValid(): bool
     {
@@ -36,8 +38,10 @@ class TestCoupon extends Coupon
 
 class InvalidTestCoupon extends Coupon
 {
-    protected string $code = 'EXPIRED';
-    protected string $value = '-10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('EXPIRED', -10);
+    }
 
     public function isValid(): bool
     {
@@ -47,8 +51,10 @@ class InvalidTestCoupon extends Coupon
 
 class TestTax extends TaxRule
 {
-    protected string $name = 'GST';
-    protected string $value = '10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('GST', 10);
+    }
 
     public function isApplicable(): bool
     {
@@ -58,8 +64,10 @@ class TestTax extends TaxRule
 
 class TestShipping extends ShippingRate
 {
-    protected string $name = 'Flat Rate';
-    protected string $value = '+1000';
+    protected function condition(): Condition
+    {
+        return Condition::fixed('Flat Rate', 1000)->onTotal();
+    }
 
     public function isApplicable(): bool
     {

@@ -33,7 +33,7 @@ What to change:
 - **Prices.** Pass integers to `Cart::add()` and `Cart::update()`. A float, a string or a missing price throws `InvalidItemException`, so a price that was not converted fails loudly instead of being read as cents.
 - **Fixed condition values.** `'-5'` meant 5.00 off and now means 0.05 off. Write `Condition::fixed('Gift card', -500)`. A decimal such as `'-5.00'` throws `InvalidConditionException`. Percentages are unchanged, with up to four decimal places.
 - **Condition `minimum` and `maximum`.** Integers in minor units.
-- **Coupon, tax rule and shipping rate classes.** `$minimum` and `$maximum` are typed `?int`, and a fixed `$value` is in minor units.
+- **Coupon, tax rule and shipping rate classes.** They return a `Condition`, with amounts in minor units. See [Coupon, tax rule and shipping rate classes](#coupon-tax-rule-and-shipping-rate-classes).
 - **Displaying amounts.** Format when you display, for example `Number::currency($total / 100, 'AUD')`.
 - **Livewire.** `$cartTotal` and `$cartSubtotal` (renamed from `$cartSubTotal`) on the `HasCart` trait are integers.
 - **Test assertions.** `assertSubtotal()` (renamed from `assertSubTotal()`) and `assertTotal()` take integers and compare exactly.
@@ -66,7 +66,7 @@ What to change:
 
 - **Array access and collection methods.** `$item['price']`, `$item->get('price')` and `$item->has('price')` are gone. Read the property. `$item->toArray()` still works.
 - **Items are read-only.** Change one with `Cart::update()`. Assigning to a property throws.
-- **`Cart::update()` only takes item fields:** `name`, `price`, `quantity`, `attributes`, `conditions` and `associatedModel`. Any other key throws `InvalidItemException`. Extra data belongs in `attributes`.
+- **`Cart::update()` only takes item fields:** `name`, `price`, `attributes`, `conditions` and `associatedModel`. Any other key throws `InvalidItemException`. Extra data belongs in `attributes`.
 - **`$item->conditions` is always a list.** A single condition is wrapped in one.
 - **`Cart::removeInvalidItems()` is removed.** Stored data that is not a valid item is left out when the cart loads.
 - **`ItemCollection` is removed.** Type hints become `CartItem`.
@@ -229,8 +229,65 @@ This does not cover carts you key yourself with `Cart::setSessionKey()`, for exa
 
 ### Quantities
 
-- A quantity below 0.1 throws `InvalidItemException` from `Cart::update()` as well as `Cart::add()`. In 3.x, `update()` accepted zero and negative quantities, which gave negative totals.
-- A whole quantity is stored as an integer. In 3.x, updating a quantity turned it into a float.
+`Cart::update()` no longer takes a `quantity`. In 3.x a bare number was added to the current quantity, a signed string such as `'-1'` took from it, and an array set it. Each of those is now its own method.
+
+| 3.x | 4.0 |
+|---|---|
+| `Cart::update($id, ['quantity' => 2])` | `Cart::increment($id, 2)` |
+| `Cart::update($id, ['quantity' => -1])` | `Cart::decrement($id)` |
+| `Cart::update($id, ['quantity' => ['relative' => false, 'value' => 5]])` | `Cart::updateQuantity($id, 5)` |
+
+What to change:
+
+- **`Cart::update()` with a `quantity` throws `InvalidItemException`,** so a call that was not converted fails instead of setting a quantity it used to add.
+- **Taking an item's whole quantity removes it.** `Cart::decrement()` past zero, and `Cart::updateQuantity($id, 0)`, remove the item. In 3.x a decrement that would reach zero was ignored.
+- **A quantity below 0.1 throws `InvalidItemException`.** In 3.x, `update()` accepted negative quantities, which gave negative totals.
+- **A whole quantity is stored as an integer.** In 3.x, updating a quantity turned it into a float.
+- **Livewire.** `HasCart` gains `cartUpdateQuantity()`, `cartIncrement()` and `cartDecrement()`.
+
+### Coupon, tax rule and shipping rate classes
+
+A class that extends `Coupon`, `TaxRule` or `ShippingRate` returns its `Condition` from a `condition()` method. The `$code`, `$name`, `$value`, `$target`, `$minimum` and `$maximum` properties are gone.
+
+**Before:**
+
+```php
+class TenDollarsOff extends Coupon
+{
+    protected string $code = 'TENOFF';
+    protected string $value = '-10';
+    protected string $target = 'total';
+    protected ?float $minimum = 50.00;
+
+    public function isValid(): bool
+    {
+        return true;
+    }
+}
+```
+
+**After:**
+
+```php
+class TenDollarsOff extends Coupon
+{
+    protected function condition(): Condition
+    {
+        return Condition::fixed('TENOFF', -1000)->onTotal()->minimum(5000);
+    }
+
+    public function isValid(): bool
+    {
+        return true;
+    }
+}
+```
+
+What to change:
+
+- **A shipping rate applied to the total by default.** It now applies to the subtotal unless its condition says `->onTotal()`, like every other condition.
+- **The type is set for you:** `coupon`, `tax` or `shipping`, as before.
+- **`Coupon::getCode()` is `Coupon::code()`.**
 
 ### Item conditions
 

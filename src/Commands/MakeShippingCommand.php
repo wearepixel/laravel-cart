@@ -55,15 +55,15 @@ declare(strict_types=1);
 
 namespace App\Cart\Shipping;
 
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Shipping\ShippingRate;
 
 class {$className} extends ShippingRate
 {
-    protected string \$name = 'Standard Shipping';
-
-    protected string \$value = '+1000';
-
-    protected string \$target = 'total';
+    protected function condition(): Condition
+    {
+        return Condition::fixed('Standard Shipping', 1000)->onTotal();
+    }
 
     public function isApplicable(): bool
     {

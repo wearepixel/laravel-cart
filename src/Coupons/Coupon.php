@@ -10,44 +10,23 @@ use Wearepixel\Cart\Exceptions\InvalidCouponException;
 
 abstract class Coupon implements Conditionable
 {
-    protected string $code;
-
-    protected string $value;
-
-    protected string $target = 'subtotal';
-
-    protected ?int $minimum = null;
-
-    protected ?int $maximum = null;
+    abstract protected function condition(): Condition;
 
     abstract public function isValid(): bool;
 
-    public function getCode(): string
+    public function code(): string
     {
-        return $this->code;
+        return $this->condition()->name;
     }
 
     public function toCondition(): Condition
     {
+        $condition = $this->condition();
+
         if (! $this->isValid()) {
-            throw new InvalidCouponException("Coupon [{$this->code}] is not valid.");
+            throw new InvalidCouponException("Coupon [{$condition->name}] is not valid.");
         }
 
-        $data = [
-            'name' => $this->code,
-            'type' => 'coupon',
-            'value' => $this->value,
-            'target' => $this->target,
-        ];
-
-        if ($this->minimum !== null) {
-            $data['minimum'] = $this->minimum;
-        }
-
-        if ($this->maximum !== null) {
-            $data['maximum'] = $this->maximum;
-        }
-
-        return Condition::fromArray($data);
+        return $condition->type('coupon');
     }
 }

@@ -8,8 +8,10 @@ use Wearepixel\Cart\Shipping\ShippingRate;
 
 class FlatRateShipping extends ShippingRate
 {
-    protected string $name = 'Standard Shipping';
-    protected string $value = '+1000';
+    protected function condition(): Condition
+    {
+        return Condition::fixed('Standard Shipping', 1000)->onTotal();
+    }
 
     public function isApplicable(): bool
     {
@@ -19,8 +21,10 @@ class FlatRateShipping extends ShippingRate
 
 class FreeShipping extends ShippingRate
 {
-    protected string $name = 'Free Shipping';
-    protected string $value = '+0';
+    protected function condition(): Condition
+    {
+        return Condition::fixed('Free Shipping', 0)->onTotal();
+    }
 
     public function isApplicable(): bool
     {
@@ -47,9 +51,10 @@ describe('ShippingRate', function () {
     test('supports subtotal as target', function () {
         $rate = new class extends ShippingRate
         {
-            protected string $name = 'Express';
-            protected string $value = '+2500';
-            protected string $target = 'subtotal';
+            protected function condition(): Condition
+            {
+                return Condition::fixed('Express', 2500);
+            }
 
             public function isApplicable(): bool
             {
@@ -63,9 +68,10 @@ describe('ShippingRate', function () {
     test('supports maximum free shipping threshold', function () {
         $rate = new class extends ShippingRate
         {
-            protected string $name = 'Conditional Shipping';
-            protected string $value = '+1500';
-            protected ?int $maximum = 10000;
+            protected function condition(): Condition
+            {
+                return Condition::fixed('Conditional Shipping', 1500)->onTotal()->maximum(10000);
+            }
 
             public function isApplicable(): bool
             {

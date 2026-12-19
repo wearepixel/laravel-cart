@@ -31,9 +31,15 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - **Breaking:** the `LaravelCart.*` string events are classes in `Wearepixel\Cart\Events`, such as `ItemAdded` and `CartCleared`, carrying the cart and the `CartItem`. The remove events carry the item, not its id
 - **Breaking:** `Cart::remove()` returns `false` for an id that is not in the cart
 
+- **Breaking:** `Cart::update()` no longer takes a `quantity`. Use `Cart::updateQuantity()`, `increment()` or `decrement()`. Taking an item's whole quantity removes it
+- **Breaking:** `Coupon`, `TaxRule` and `ShippingRate` classes return a `Condition` from `condition()` in place of the `$value`, `$target`, `$minimum` and `$maximum` properties. `Coupon::getCode()` is `Coupon::code()`
+- **Breaking:** a `ShippingRate` applies to the subtotal unless its condition says `->onTotal()`
+
 ### Added
 
 - `ConditionTarget` enum
+- `Buyable` contract: `Cart::add($product, 2)` takes the id, name and price from the product, and associates an Eloquent model with its item
+- `Cart::updateQuantity()`, `increment()` and `decrement()`, with `cartUpdateQuantity()`, `cartIncrement()` and `cartDecrement()` on the `HasCart` trait
 
 ### Removed
 

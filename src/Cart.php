@@ -6,7 +6,9 @@ namespace Wearepixel\Cart;
 
 use Closure;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\Eloquent\Model;
 use PHPUnit\Framework\Assert;
+use Wearepixel\Cart\Contracts\Buyable;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 use Wearepixel\Cart\Drivers\NullDriver;
@@ -161,7 +163,9 @@ class Cart
     /**
      * Adding an id that is already in the cart adds to its quantity and replaces its other details.
      *
-     * @param  int|string|array  $id  An id, one item as an array, or a list of items as arrays.
+     * A Buyable brings its own id, name and price, so the second argument is the quantity: add($product, 2).
+     *
+     * @param  int|string|array|Buyable  $id  An id, a Buyable, one item as an array, or a list of items as arrays.
      * @param  int|null  $price  Unit price in minor units, such as 3000 for 30.00. Anything else is rejected.
      * @param  class-string|null  $associatedModel
      *
@@ -169,8 +173,8 @@ class Cart
      * @throws InvalidConditionException
      */
     public function add(
-        string|int|array $id,
-        ?string $name = null,
+        string|int|array|Buyable $id,
+        string|int|float|null $name = null,
         mixed $price = null,
         mixed $quantity = null,
         array $attributes = [],
@@ -193,9 +197,21 @@ class Cart
             return $this;
         }
 
+        if ($id instanceof Buyable) {
+            return $this->add(
+                $id->cartItemId(),
+                $id->cartItemName(),
+                $id->cartItemPrice(),
+                $quantity ?? $name ?? 1,
+                $attributes,
+                $conditions,
+                $associatedModel ?? ($id instanceof Model ? $id::class : null),
+            );
+        }
+
         $item = new CartItem(
             $id,
-            $name ?? '',
+            (string) ($name ?? ''),
             $this->toPrice($price),
             $this->toQuantity($quantity),
             new ItemAttributeCollection($attributes),
@@ -203,11 +219,11 @@ class Cart
             $associatedModel ?: null,
         );
 
-        if ($this->has($id)) {
-            $this->update($id, [
+        if ($existing = $this->get($id)) {
+            $this->change($id, [
                 'name' => $item->name,
                 'price' => $item->price,
-                'quantity' => $item->quantity,
+                'quantity' => $existing->quantity + $item->quantity,
                 'attributes' => $item->attributes,
                 'conditions' => $item->conditions,
                 ...($item->associatedModel === null ? [] : ['associatedModel' => $item->associatedModel]),
@@ -222,10 +238,7 @@ class Cart
     }
 
     /**
-     * Changes an item's name, price, quantity, attributes, conditions or associatedModel.
-     *
-     * A bare quantity is added to the current one: 2 or '+2' adds, '-2' removes.
-     * Pass ['relative' => false, 'value' => 5] to set it.
+     * Changes an item's name, price, attributes, conditions or associatedModel.
      *
      * @param  array<string, mixed>  $data
      *
@@ -233,6 +246,64 @@ class Cart
      * @throws InvalidConditionException
      */
     public function update(int|string $id, array $data): bool
+    {
+        if (array_key_exists('quantity', $data)) {
+            throw new InvalidItemException('Change a quantity with updateQuantity(), increment() or decrement().');
+        }
+
+        return $this->change($id, $data);
+    }
+
+    /**
+     * Sets an item's quantity. A quantity of 0 removes the item.
+     *
+     * @throws InvalidItemException
+     */
+    public function updateQuantity(int|string $id, int|float $quantity): bool
+    {
+        if ($quantity == 0) {
+            return $this->remove($id);
+        }
+
+        return $this->change($id, ['quantity' => $quantity]);
+    }
+
+    /**
+     * @throws InvalidItemException
+     */
+    public function increment(int|string $id, int|float $by = 1): bool
+    {
+        if (! $item = $this->get($id)) {
+            return false;
+        }
+
+        return $this->change($id, ['quantity' => $item->quantity + $this->toStep($by)]);
+    }
+
+    /**
+     * Taking an item's whole quantity, or more, removes it.
+     *
+     * @throws InvalidItemException
+     */
+    public function decrement(int|string $id, int|float $by = 1): bool
+    {
+        if (! $item = $this->get($id)) {
+            return false;
+        }
+
+        $quantity = $item->quantity - $this->toStep($by);
+
+        if ($quantity < CartItem::MINIMUM_QUANTITY) {
+            return $this->remove($id);
+        }
+
+        return $this->change($id, ['quantity' => $quantity]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function change(int|string $id, array $data): bool
     {
         if (! $item = $this->get($id)) {
             return false;
@@ -248,7 +319,7 @@ class Cart
             $changes[$key] = match ($key) {
                 'name' => $value,
                 'price' => $this->toPrice($value),
-                'quantity' => $this->updatedQuantity($item, $value),
+                'quantity' => $this->toQuantity($value),
                 'attributes' => new ItemAttributeCollection($value),
                 'conditions' => $this->toConditions($value),
                 'associatedModel' => $value,
@@ -269,7 +340,7 @@ class Cart
     public function addItemCondition(int|string $itemId, Condition $condition): self
     {
         if ($item = $this->get($itemId)) {
-            $this->update($itemId, ['conditions' => [...$item->conditions, $condition]]);
+            $this->change($itemId, ['conditions' => [...$item->conditions, $condition]]);
         }
 
         return $this;
@@ -557,21 +628,13 @@ class Cart
     /**
      * @throws InvalidItemException
      */
-    private function updatedQuantity(CartItem $item, mixed $value): int|float
+    private function toStep(int|float $by): int|float
     {
-        if (is_array($value) && ($value['relative'] ?? false) !== true) {
-            return $this->toQuantity($value['value'] ?? null);
+        if ($by <= 0) {
+            throw new InvalidItemException('The amount to change a quantity by must be more than 0.');
         }
 
-        $value = is_array($value) ? $value['value'] ?? null : $value;
-
-        $change = $this->toQuantity(str_replace(['-', '+'], '', (string) $value));
-
-        if (! str_contains((string) $value, '-')) {
-            return $item->quantity + $change;
-        }
-
-        return $item->quantity - $change > 0 ? $item->quantity - $change : $item->quantity;
+        return $by;
     }
 
     /**

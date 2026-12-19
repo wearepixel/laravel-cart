@@ -65,9 +65,22 @@ describe('HasCart trait', function () {
 
     test('cartUpdate() updates an item and refreshes state', function () {
         $this->component->cartAdd(1, 'Widget', 5000, 1);
-        $this->component->cartUpdate(1, ['quantity' => ['relative' => false, 'value' => 3]]);
+        $this->component->cartUpdate(1, ['price' => 2000]);
 
+        expect($this->component->cartTotal)->toBe(2000);
+    });
+
+    test('the quantity methods change the quantity and refresh state', function () {
+        $this->component->cartAdd(1, 'Widget', 5000, 1);
+
+        $this->component->cartUpdateQuantity(1, 3);
         expect($this->component->cartCount)->toBe(3);
+
+        $this->component->cartIncrement(1, 2);
+        expect($this->component->cartCount)->toBe(5);
+
+        $this->component->cartDecrement(1);
+        expect($this->component->cartCount)->toBe(4);
     });
 
     test('cartClear() empties the cart and refreshes state', function () {

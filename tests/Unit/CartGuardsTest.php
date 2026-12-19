@@ -17,25 +17,25 @@ beforeEach(function () {
 test('a quantity cannot be set below the minimum', function (int|float $quantity) {
     $this->cart->add(1, 'Sample Item', 100, 2);
 
-    expect(fn () => $this->cart->update(1, ['quantity' => ['relative' => false, 'value' => $quantity]]))
+    expect(fn () => $this->cart->updateQuantity(1, $quantity))
         ->toThrow(InvalidItemException::class, 'The quantity must be at least 0.1.');
 
     expect($this->cart->get(1)->quantity)->toBe(2);
     expect($this->cart->total())->toBe(200);
-})->with([-5, 0, 0.05]);
+})->with([-5, 0.05]);
 
 test('a whole quantity stays an integer', function () {
     $this->cart->add(1, 'Sample Item', 100, '2');
 
     expect($this->cart->get(1)->quantity)->toBe(2);
 
-    $this->cart->update(1, ['quantity' => 1]);
+    $this->cart->increment(1);
     expect($this->cart->get(1)->quantity)->toBe(3);
 
-    $this->cart->update(1, ['quantity' => ['relative' => false, 'value' => 5]]);
+    $this->cart->updateQuantity(1, 5);
     expect($this->cart->get(1)->quantity)->toBe(5);
 
-    $this->cart->update(1, ['quantity' => 0.5]);
+    $this->cart->increment(1, 0.5);
     expect($this->cart->get(1)->quantity)->toBe(5.5);
 
     expect($this->cart->quantity())->toBe(5.5);

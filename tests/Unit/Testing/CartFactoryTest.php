@@ -69,9 +69,10 @@ describe('CartFactory', function () {
     test('withCoupon adds a coupon condition to the cart', function () {
         $coupon = new class extends Coupon
         {
-            protected string $code = 'SAVE10';
-            protected string $value = '-10%';
-            protected string $target = 'subtotal';
+            protected function condition(): Condition
+            {
+                return Condition::percentage('SAVE10', -10);
+            }
 
             public function isValid(): bool
             {

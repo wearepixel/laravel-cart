@@ -54,6 +54,24 @@ trait HasCart
         $this->refreshCart();
     }
 
+    public function cartUpdateQuantity(int|string $id, int|float $quantity): void
+    {
+        $this->getCart()->updateQuantity($id, $quantity);
+        $this->refreshCart();
+    }
+
+    public function cartIncrement(int|string $id, int|float $by = 1): void
+    {
+        $this->getCart()->increment($id, $by);
+        $this->refreshCart();
+    }
+
+    public function cartDecrement(int|string $id, int|float $by = 1): void
+    {
+        $this->getCart()->decrement($id, $by);
+        $this->refreshCart();
+    }
+
     public function cartClear(): void
     {
         $this->getCart()->clear();

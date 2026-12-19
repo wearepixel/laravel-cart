@@ -55,15 +55,15 @@ declare(strict_types=1);
 
 namespace App\Cart\Tax;
 
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Tax\TaxRule;
 
 class {$className} extends TaxRule
 {
-    protected string \$name = 'Tax Name';
-
-    protected string \$value = '10%';
-
-    protected string \$target = 'subtotal';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('Tax Name', 10);
+    }
 
     public function isApplicable(): bool
     {

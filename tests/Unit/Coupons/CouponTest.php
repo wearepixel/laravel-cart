@@ -8,8 +8,10 @@ use Wearepixel\Cart\Exceptions\InvalidCouponException;
 
 class AlwaysValidCoupon extends Coupon
 {
-    protected string $code = 'SAVE10';
-    protected string $value = '-10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('SAVE10', -10);
+    }
 
     public function isValid(): bool
     {
@@ -19,8 +21,10 @@ class AlwaysValidCoupon extends Coupon
 
 class NeverValidCoupon extends Coupon
 {
-    protected string $code = 'EXPIRED';
-    protected string $value = '-10%';
+    protected function condition(): Condition
+    {
+        return Condition::percentage('EXPIRED', -10);
+    }
 
     public function isValid(): bool
     {
@@ -42,9 +46,10 @@ describe('Coupon', function () {
     test('respects custom target', function () {
         $coupon = new class extends Coupon
         {
-            protected string $code = 'TOTAL10';
-            protected string $value = '-10%';
-            protected string $target = 'total';
+            protected function condition(): Condition
+            {
+                return Condition::percentage('TOTAL10', -10)->onTotal();
+            }
 
             public function isValid(): bool
             {
@@ -58,9 +63,10 @@ describe('Coupon', function () {
     test('includes minimum in condition when set', function () {
         $coupon = new class extends Coupon
         {
-            protected string $code = 'BIG10';
-            protected string $value = '-10%';
-            protected ?int $minimum = 10000;
+            protected function condition(): Condition
+            {
+                return Condition::percentage('BIG10', -10)->minimum(10000);
+            }
 
             public function isValid(): bool
             {
@@ -76,7 +82,7 @@ describe('Coupon', function () {
             ->toThrow(InvalidCouponException::class);
     });
 
-    test('getCode returns the coupon code', function () {
-        expect((new AlwaysValidCoupon)->getCode())->toBe('SAVE10');
+    test('code returns the coupon code', function () {
+        expect((new AlwaysValidCoupon)->code())->toBe('SAVE10');
     });
 });
