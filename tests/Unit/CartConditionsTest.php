@@ -1,8 +1,8 @@
 <?php
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\CartConditionCollection;
+use Wearepixel\Cart\Condition;
+use Wearepixel\Cart\ConditionCollection;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
 
@@ -23,25 +23,11 @@ afterEach(function () {
 
 describe('conditions', function () {
     test('can be completely cleared', function () {
-        $siteWideDiscount = new CartCondition([
-            'name' => 'Site Wide Discount',
-            'type' => 'discount',
-            'target' => 'total',
-            'value' => '-5%',
-        ]);
+        $siteWideDiscount = Condition::percentage('Site Wide Discount', -5)->type('discount')->onTotal();
 
-        $giftCard = new CartCondition([
-            'name' => 'Gift Card',
-            'type' => 'gift_card',
-            'target' => 'total',
-            'value' => '-2500',
-        ]);
+        $giftCard = Condition::fixed('Gift Card', -2500)->type('gift_card')->onTotal();
 
-        $itemCondition = new CartCondition([
-            'name' => 'Item Discount',
-            'type' => 'discount',
-            'value' => '-5%',
-        ]);
+        $itemCondition = Condition::percentage('Item Discount', -5)->type('discount');
 
         $item = [
             'id' => 1,
@@ -56,26 +42,21 @@ describe('conditions', function () {
 
         $this->cart->condition([$siteWideDiscount, $giftCard]);
 
-        expect($this->cart->getConditions()->count())->toEqual(2, 'Cart should have two conditions');
+        expect($this->cart->conditions()->count())->toEqual(2, 'Cart should have two conditions');
         expect($this->cart->get(1)->conditions)->toHaveCount(1, 'Cart should have one condition');
 
         $this->cart->clearAllConditions();
 
-        expect($this->cart->getConditions()->count())->toEqual(0, 'Cart should have no conditions now');
+        expect($this->cart->conditions()->count())->toEqual(0, 'Cart should have no conditions now');
         expect($this->cart->get(1)->conditions)->toHaveCount(0, 'Cart items should have no conditions now');
     });
 
     test('can be converted to array', function () {
-        $condition = new CartCondition([
-            'name' => 'Site Wide Discount',
-            'type' => 'discount',
-            'target' => 'total',
-            'value' => '-5%',
-        ]);
+        $condition = Condition::percentage('Site Wide Discount', -5)->type('discount')->onTotal();
 
         $this->cart->condition($condition);
 
-        $conditions = $this->cart->getConditions(true);
+        $conditions = $this->cart->conditions()->toArray();
 
         expect($conditions)->toHaveCount(1, 'Cart should have one condition');
         expect($conditions['Site Wide Discount'])->toEqual([
@@ -88,17 +69,9 @@ describe('conditions', function () {
     });
 
     test('can be removed by name', function () {
-        $conditionOne = new CartCondition([
-            'name' => '5% Site Wide Sale',
-            'type' => 'sale',
-            'value' => '-5%',
-        ]);
+        $conditionOne = Condition::percentage('5% Site Wide Sale', -5)->type('sale');
 
-        $conditionTwo = new CartCondition([
-            'name' => 'Mother\'s Day Gift Pack',
-            'type' => 'promo',
-            'value' => '-2500',
-        ]);
+        $conditionTwo = Condition::fixed('Mother\'s Day Gift Pack', -2500)->type('promo');
 
         $this->cart->add([
             'id' => 1,
@@ -111,14 +84,14 @@ describe('conditions', function () {
         $this->cart->condition([$conditionOne, $conditionTwo]);
 
         // let's very first the item has 2 conditions in it
-        expect($this->cart->getConditions())->toHaveCount(2, 'The item should have two conditions');
+        expect($this->cart->conditions())->toHaveCount(2, 'The item should have two conditions');
 
         // now let's remove a condition on that item using the condition name
-        $this->cart->removeCartCondition('5% Site Wide Sale');
+        $this->cart->removeCondition('5% Site Wide Sale');
 
         // now we should have only 1 condition left on that item
-        expect($this->cart->getConditions())->toHaveCount(1, 'Item should have one condition left');
-        expect($this->cart->getConditions()->first()->getName())->toEqual('Mother\'s Day Gift Pack');
+        expect($this->cart->conditions())->toHaveCount(1, 'Item should have one condition left');
+        expect($this->cart->conditions()->first()->name)->toEqual('Mother\'s Day Gift Pack');
     });
 });
 
@@ -131,19 +104,14 @@ describe('cart level conditions', function () {
             'quantity' => 1,
         ]);
 
-        $condition = new CartCondition([
-            'name' => '$5 Discount',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-500',
-        ]);
+        $condition = Condition::fixed('$5 Discount', -500)->type('tax');
 
         $this->cart->condition($condition);
 
-        $conditions = $this->cart->getConditions();
+        $conditions = $this->cart->conditions();
 
         expect($conditions)->toHaveCount(1, 'Cart should have one condition');
-        expect($conditions)->toBeInstanceOf(CartConditionCollection::class);
+        expect($conditions)->toBeInstanceOf(ConditionCollection::class);
     });
 
     test('can get conditions by name', function () {
@@ -154,33 +122,23 @@ describe('cart level conditions', function () {
             'quantity' => 1,
         ]);
 
-        $conditionOne = new CartCondition([
-            'name' => '$5 Discount',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-500',
-        ]);
+        $conditionOne = Condition::fixed('$5 Discount', -500)->type('tax');
 
-        $conditionTwo = new CartCondition([
-            'name' => '5% Off',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-5%',
-        ]);
+        $conditionTwo = Condition::percentage('5% Off', -5)->type('tax');
 
         $this->cart->condition($conditionOne);
         $this->cart->condition($conditionTwo);
 
-        $conditions = $this->cart->getConditions();
+        $conditions = $this->cart->conditions();
 
         expect($conditions)->toHaveCount(2, 'Cart should have two conditions');
-        expect($conditions)->toBeInstanceOf(CartConditionCollection::class);
+        expect($conditions)->toBeInstanceOf(ConditionCollection::class);
 
-        $condition = $this->cart->getCondition('5% Off');
+        $condition = $this->cart->findCondition('5% Off');
 
-        expect($condition)->toBeInstanceOf(CartCondition::class);
-        expect($condition->getName())->toEqual('5% Off');
-        expect($condition->getValue())->toEqual('-5%');
+        expect($condition)->toBeInstanceOf(Condition::class);
+        expect($condition->name)->toEqual('5% Off');
+        expect($condition->value)->toEqual('-5%');
     });
 
     test('can discount the subtotal by dollar amount', function () {
@@ -192,17 +150,12 @@ describe('cart level conditions', function () {
         ]);
 
         // add condition to subtotal
-        $condition = new CartCondition([
-            'name' => '$5 Discount',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-500',
-        ]);
+        $condition = Condition::fixed('$5 Discount', -500)->type('tax');
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getSubTotal())->toEqual(12499);
-        expect($this->cart->getTotal())->toEqual(12499);
+        expect($this->cart->subtotal())->toEqual(12499);
+        expect($this->cart->total())->toEqual(12499);
     });
 
     test('can discount the subtotal by percentage', function () {
@@ -214,17 +167,12 @@ describe('cart level conditions', function () {
         ]);
 
         // add condition to subtotal
-        $condition = new CartCondition([
-            'name' => '5% Off',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-5%',
-        ]);
+        $condition = Condition::percentage('5% Off', -5)->type('tax');
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getSubTotal())->toEqual(12349);
-        expect($this->cart->getTotal())->toEqual(12349);
+        expect($this->cart->subtotal())->toEqual(12349);
+        expect($this->cart->total())->toEqual(12349);
     });
 
     test('can discount subtotal with multiple negative dollar conditions', function () {
@@ -245,28 +193,18 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
 
         // add condition
-        $taxFree = new CartCondition([
-            'name' => 'Tax Free',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-10%',
-        ]);
+        $taxFree = Condition::percentage('Tax Free', -10)->type('tax');
 
-        $freeShipping = new CartCondition([
-            'name' => 'Free Shipping',
-            'type' => 'shipping',
-            'target' => 'subtotal',
-            'value' => '-1000',
-        ]);
+        $freeShipping = Condition::fixed('Free Shipping', -1000)->type('shipping');
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(11352, 'Cart should have sub total of 113.52');
-        expect($this->cart->getTotal())->toEqual(11352, 'Cart should have a total of 113.52');
+        expect($this->cart->subtotal())->toEqual(11352, 'Cart should have sub total of 113.52');
+        expect($this->cart->total())->toEqual(11352, 'Cart should have a total of 113.52');
     });
 
     test('can discount subtotal with multiple negative percent conditions', function () {
@@ -287,28 +225,18 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
 
         // add condition
-        $taxFree = new CartCondition([
-            'name' => 'Tax Free',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-10%',
-        ]);
+        $taxFree = Condition::percentage('Tax Free', -10)->type('tax');
 
-        $freeShipping = new CartCondition([
-            'name' => 'Site Wide Discount',
-            'type' => 'shipping',
-            'target' => 'subtotal',
-            'value' => '-1.99%',
-        ]);
+        $freeShipping = Condition::percentage('Site Wide Discount', -1.99)->type('shipping');
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(12106, 'Cart should have sub total of 121.06');
-        expect($this->cart->getTotal())->toEqual(12106, 'Cart should have a total of 121.06');
+        expect($this->cart->subtotal())->toEqual(12106, 'Cart should have sub total of 121.06');
+        expect($this->cart->total())->toEqual(12106, 'Cart should have a total of 121.06');
     });
 
     test('can discount subtotal with multiple mixed conditions', function () {
@@ -329,28 +257,18 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
 
         // add condition
-        $taxFree = new CartCondition([
-            'name' => 'Tax Free',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '-10%',
-        ]);
+        $taxFree = Condition::percentage('Tax Free', -10)->type('tax');
 
-        $freeShipping = new CartCondition([
-            'name' => 'Free Shipping',
-            'type' => 'shipping',
-            'target' => 'subtotal',
-            'value' => '-1000',
-        ]);
+        $freeShipping = Condition::fixed('Free Shipping', -1000)->type('shipping');
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(11352, 'Cart should have sub total of 113.52');
-        expect($this->cart->getTotal())->toEqual(11352, 'Cart should have a total of 113.52');
+        expect($this->cart->subtotal())->toEqual(11352, 'Cart should have sub total of 113.52');
+        expect($this->cart->total())->toEqual(11352, 'Cart should have a total of 113.52');
     });
 
     test('can add to the subtotal by dollar amount', function () {
@@ -362,17 +280,12 @@ describe('cart level conditions', function () {
         ]);
 
         // add condition to subtotal
-        $condition = new CartCondition([
-            'name' => 'Bundled Item',
-            'type' => 'bundled_item',
-            'target' => 'subtotal',
-            'value' => '799',
-        ]);
+        $condition = Condition::fixed('Bundled Item', 799)->type('bundled_item');
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getSubTotal())->toEqual(13798, 'Cart should have sub total of 137.98');
-        expect($this->cart->getTotal())->toEqual(13798, 'Cart should have total of 137.98');
+        expect($this->cart->subtotal())->toEqual(13798, 'Cart should have sub total of 137.98');
+        expect($this->cart->total())->toEqual(13798, 'Cart should have total of 137.98');
     });
 
     test('can add to the subtotal by percentage', function () {
@@ -383,17 +296,12 @@ describe('cart level conditions', function () {
             'quantity' => 1,
         ]);
 
-        $condition = new CartCondition([
-            'name' => 'Tax 10%',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '10%',
-        ]);
+        $condition = Condition::percentage('Tax 10%', 10)->type('tax');
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getSubTotal())->toEqual(14299, 'Cart should have sub total of 142.99');
-        expect($this->cart->getTotal())->toEqual(14299, 'Cart should have total of 142.99');
+        expect($this->cart->subtotal())->toEqual(14299, 'Cart should have sub total of 142.99');
+        expect($this->cart->total())->toEqual(14299, 'Cart should have total of 142.99');
     });
 
     test('can add to subtotal with multiple positive dollar conditions', function () {
@@ -404,25 +312,15 @@ describe('cart level conditions', function () {
             'quantity' => 1,
         ]);
 
-        $shippingProtection = new CartCondition([
-            'name' => 'Shipping Protection',
-            'type' => 'fee',
-            'target' => 'subtotal',
-            'value' => '500',
-        ]);
+        $shippingProtection = Condition::fixed('Shipping Protection', 500)->type('fee');
 
-        $handling = new CartCondition([
-            'name' => 'Handling',
-            'type' => 'fee',
-            'target' => 'subtotal',
-            'value' => '1000',
-        ]);
+        $handling = Condition::fixed('Handling', 1000)->type('fee');
 
         $this->cart->condition($shippingProtection);
         $this->cart->condition($handling);
 
-        expect($this->cart->getSubTotal())->toEqual(10499, 'Cart should have sub total of 104.99');
-        expect($this->cart->getTotal())->toEqual(10499, 'Cart should have a total of 104.99');
+        expect($this->cart->subtotal())->toEqual(10499, 'Cart should have sub total of 104.99');
+        expect($this->cart->total())->toEqual(10499, 'Cart should have a total of 104.99');
     });
 
     test('can add to subtotal with multiple positive percentage conditions', function () {
@@ -433,25 +331,15 @@ describe('cart level conditions', function () {
             'quantity' => 1,
         ]);
 
-        $handlingFee = new CartCondition([
-            'name' => 'Handling Fee',
-            'type' => 'fee',
-            'target' => 'subtotal',
-            'value' => '5%',
-        ]);
+        $handlingFee = Condition::percentage('Handling Fee', 5)->type('fee');
 
-        $packageProtection = new CartCondition([
-            'name' => 'Package Protection',
-            'type' => 'fee',
-            'target' => 'subtotal',
-            'value' => '10%',
-        ]);
+        $packageProtection = Condition::percentage('Package Protection', 10)->type('fee');
 
         $this->cart->condition($handlingFee);
         $this->cart->condition($packageProtection);
 
-        expect($this->cart->getSubTotal())->toEqual(10394, 'Cart should have sub total of 103.94');
-        expect($this->cart->getTotal())->toEqual(10394, 'Cart should have a total of 103.94');
+        expect($this->cart->subtotal())->toEqual(10394, 'Cart should have sub total of 103.94');
+        expect($this->cart->total())->toEqual(10394, 'Cart should have a total of 103.94');
     });
 
     test('can add to subtotal with mixed dollar and percentage conditions', function () {
@@ -462,25 +350,15 @@ describe('cart level conditions', function () {
             'quantity' => 1,
         ]);
 
-        $condition1 = new CartCondition([
-            'name' => 'Shipping Fee',
-            'type' => 'fee',
-            'target' => 'subtotal',
-            'value' => '500',
-        ]);
+        $condition1 = Condition::fixed('Shipping Fee', 500)->type('fee');
 
-        $condition2 = new CartCondition([
-            'name' => 'Package Protection',
-            'type' => 'fee',
-            'target' => 'subtotal',
-            'value' => '10%',
-        ]);
+        $condition2 = Condition::percentage('Package Protection', 10)->type('fee');
 
         $this->cart->condition($condition1);
         $this->cart->condition($condition2);
 
-        expect($this->cart->getSubTotal())->toEqual(11550, 'Cart should have sub total of 115.50');
-        expect($this->cart->getTotal())->toEqual(11550, 'Cart should have a total of 115.50');
+        expect($this->cart->subtotal())->toEqual(11550, 'Cart should have sub total of 115.50');
+        expect($this->cart->total())->toEqual(11550, 'Cart should have a total of 115.50');
     });
 
     test('can discount the total by dollar amount', function () {
@@ -510,21 +388,16 @@ describe('cart level conditions', function () {
 
         $this->cart->add($items);
 
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(18749, 'Cart should have total of 187.49');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(18749, 'Cart should have total of 187.49');
 
-        $condition = new CartCondition([
-            'name' => '$15 Off',
-            'type' => 'discount',
-            'target' => 'total',
-            'value' => '-1500',
-        ]);
+        $condition = Condition::fixed('$15 Off', -1500)->type('discount')->onTotal();
 
         $this->cart->condition($condition);
 
         // no changes in subtotal as the condition's target added was for total
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(17249, 'Cart should have total of 172.49');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(17249, 'Cart should have total of 172.49');
     });
 
     test('can discount the total by percentage', function () {
@@ -554,21 +427,16 @@ describe('cart level conditions', function () {
 
         $this->cart->add($items);
 
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(18749, 'Cart should have total of 187.49');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(18749, 'Cart should have total of 187.49');
 
-        $condition = new CartCondition([
-            'name' => 'Discount 10%',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '-10%',
-        ]);
+        $condition = Condition::percentage('Discount 10%', -10)->type('tax')->onTotal();
 
         $this->cart->condition($condition);
 
         // no changes in subtotal as the condition's target added was for total
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(16874, 'Cart should have total of 168.74');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(16874, 'Cart should have total of 168.74');
     });
 
     test('can discount total with multiple negative dollar conditions', function () {
@@ -589,29 +457,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $taxFree = new CartCondition([
-            'name' => 'Tax Free',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '-10%',
-        ]);
+        $taxFree = Condition::percentage('Tax Free', -10)->type('tax')->onTotal();
 
-        $freeShipping = new CartCondition([
-            'name' => 'Free Shipping',
-            'type' => 'shipping',
-            'target' => 'total',
-            'value' => '-1000',
-        ]);
+        $freeShipping = Condition::fixed('Free Shipping', -1000)->type('shipping')->onTotal();
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(11352, 'Cart should have a total of 113.52');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(11352, 'Cart should have a total of 113.52');
     });
 
     test('can discount total with multiple negative percent conditions', function () {
@@ -632,29 +490,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $taxFree = new CartCondition([
-            'name' => 'Tax Free',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '-10%',
-        ]);
+        $taxFree = Condition::percentage('Tax Free', -10)->type('tax')->onTotal();
 
-        $siteWideDiscount = new CartCondition([
-            'name' => 'Site Wide Discount',
-            'type' => 'discount',
-            'target' => 'total',
-            'value' => '-1.99%',
-        ]);
+        $siteWideDiscount = Condition::percentage('Site Wide Discount', -1.99)->type('discount')->onTotal();
 
         $this->cart->condition($taxFree);
         $this->cart->condition($siteWideDiscount);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(12106, 'Cart should have a total of 121.06');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(12106, 'Cart should have a total of 121.06');
     });
 
     test('can discount total with multiple mixed conditions', function () {
@@ -675,29 +523,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $taxFree = new CartCondition([
-            'name' => 'Tax Free',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '-10%',
-        ]);
+        $taxFree = Condition::percentage('Tax Free', -10)->type('tax')->onTotal();
 
-        $freeShipping = new CartCondition([
-            'name' => 'Free Shipping',
-            'type' => 'shipping',
-            'target' => 'total',
-            'value' => '-1000',
-        ]);
+        $freeShipping = Condition::fixed('Free Shipping', -1000)->type('shipping')->onTotal();
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(11352, 'Cart should have a total of 113.52');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(11352, 'Cart should have a total of 113.52');
     });
 
     test('can add to the total by dollar amount', function () {
@@ -727,22 +565,17 @@ describe('cart level conditions', function () {
 
         $this->cart->add($items);
 
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(18749, 'Cart should have total of 187.49');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(18749, 'Cart should have total of 187.49');
 
         // add condition
-        $condition = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '1299',
-        ]);
+        $condition = Condition::fixed('Shipping', 1299)->type('tax')->onTotal();
 
         $this->cart->condition($condition);
 
         // no changes in subtotal as the condition's target added was for total
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(20048, 'Cart should have total of 200.48');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(20048, 'Cart should have total of 200.48');
     });
 
     test('can add to the total by percentage', function () {
@@ -772,22 +605,17 @@ describe('cart level conditions', function () {
 
         $this->cart->add($items);
 
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(18749, 'Cart should have total of 187.49');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(18749, 'Cart should have total of 187.49');
 
         // add condition
-        $condition = new CartCondition([
-            'name' => 'Tax 12.5%',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '12.5%',
-        ]);
+        $condition = Condition::percentage('Tax 12.5%', 12.5)->type('tax')->onTotal();
 
         $this->cart->condition($condition);
 
         // no changes in subtotal as the condition's target added was for total
-        expect($this->cart->getSubTotal())->toEqual(18749, 'Cart should have sub total of 187.49');
-        expect($this->cart->getTotal())->toEqual(21093, 'Cart should have total of 210.93');
+        expect($this->cart->subtotal())->toEqual(18749, 'Cart should have sub total of 187.49');
+        expect($this->cart->total())->toEqual(21093, 'Cart should have total of 210.93');
     });
 
     test('can add to the total with multiple positive dollar conditions', function () {
@@ -808,29 +636,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $taxFree = new CartCondition([
-            'name' => 'Tax',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '1000',
-        ]);
+        $taxFree = Condition::fixed('Tax', 1000)->type('tax')->onTotal();
 
-        $freeShipping = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'shipping',
-            'target' => 'total',
-            'value' => '1500',
-        ]);
+        $freeShipping = Condition::fixed('Shipping', 1500)->type('shipping')->onTotal();
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(16224, 'Cart should have a total of 162.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(16224, 'Cart should have a total of 162.24');
     });
 
     test('can add to the total with multiple positive percent conditions', function () {
@@ -851,29 +669,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $taxFree = new CartCondition([
-            'name' => 'Tax',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '10%',
-        ]);
+        $taxFree = Condition::percentage('Tax', 10)->type('tax')->onTotal();
 
-        $siteWideDiscount = new CartCondition([
-            'name' => 'Site Wide Surcharge',
-            'type' => 'discount',
-            'target' => 'total',
-            'value' => '1.99%',
-        ]);
+        $siteWideDiscount = Condition::percentage('Site Wide Surcharge', 1.99)->type('discount')->onTotal();
 
         $this->cart->condition($taxFree);
         $this->cart->condition($siteWideDiscount);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(15396, 'Cart should have a total of 153.96');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(15396, 'Cart should have a total of 153.96');
     });
 
     test('can add to the total with multiple mixed conditions', function () {
@@ -894,29 +702,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $taxFree = new CartCondition([
-            'name' => 'Tax',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '10%',
-        ]);
+        $taxFree = Condition::percentage('Tax', 10)->type('tax')->onTotal();
 
-        $freeShipping = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'shipping',
-            'target' => 'total',
-            'value' => '1500',
-        ]);
+        $freeShipping = Condition::fixed('Shipping', 1500)->type('shipping')->onTotal();
 
         $this->cart->condition($taxFree);
         $this->cart->condition($freeShipping);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(16596, 'Cart should have a total of 165.96');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(16596, 'Cart should have a total of 165.96');
     });
 
     test('calculates a condition value after an earlier condition that adds to the subtotal', function () {
@@ -928,25 +726,13 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        $this->cart->condition(new CartCondition([
-            'name' => 'Tax',
-            'type' => 'tax',
-            'target' => 'subtotal',
-            'value' => '10%',
-            'order' => 1,
-        ]));
+        $this->cart->condition(Condition::percentage('Tax', 10)->type('tax')->order(1));
 
-        $this->cart->condition(new CartCondition([
-            'name' => 'Promo',
-            'type' => 'discount',
-            'target' => 'subtotal',
-            'value' => '-10%',
-            'order' => 2,
-        ]));
+        $this->cart->condition(Condition::percentage('Promo', -10)->type('discount')->order(2));
 
-        expect($this->cart->getSubTotal())->toEqual(9900);
-        expect($this->cart->getCalculatedValueForCondition('Tax'))->toEqual(1000);
-        expect($this->cart->getCalculatedValueForCondition('Promo'))->toEqual(1100);
+        expect($this->cart->subtotal())->toEqual(9900);
+        expect($this->cart->conditionValue('Tax'))->toEqual(1000);
+        expect($this->cart->conditionValue('Promo'))->toEqual(1100);
     });
 
     test('can update calculated condition values', function () {
@@ -958,29 +744,17 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        $couponDiscount = new CartCondition([
-            'name' => 'Coupon Discount',
-            'type' => 'discount',
-            'target' => 'subtotal',
-            'value' => '-20000',
-            'order' => 1,
-        ]);
+        $couponDiscount = Condition::fixed('Coupon Discount', -20000)->type('discount')->order(1);
 
-        $giftCard = new CartCondition([
-            'name' => 'Gift Card',
-            'type' => 'discount',
-            'target' => 'subtotal',
-            'value' => '-20000',
-            'order' => 2,
-        ]);
+        $giftCard = Condition::fixed('Gift Card', -20000)->type('discount')->order(2);
 
         $this->cart->condition($couponDiscount);
         $this->cart->condition($giftCard);
 
-        expect($this->cart->getCalculatedValueForCondition('Coupon Discount'))->toEqual(20000, 'Coupon Discount should be 200.0');
-        expect($this->cart->getCalculatedValueForCondition('Gift Card'))->toEqual(0, 'Gift Card should be 0');
-        expect($this->cart->getCondition('Coupon Discount')->getCalculatedValue(20000))->toEqual(20000, 'Coupon Discount value should be 200.0');
-        expect($this->cart->getCondition('Gift Card')->getCalculatedValue(0))->toEqual(0, 'Gift Card value should be 0');
+        expect($this->cart->conditionValue('Coupon Discount'))->toEqual(20000, 'Coupon Discount should be 200.0');
+        expect($this->cart->conditionValue('Gift Card'))->toEqual(0, 'Gift Card should be 0');
+        expect($this->cart->findCondition('Coupon Discount')->amountFor(20000))->toEqual(20000, 'Coupon Discount value should be 200.0');
+        expect($this->cart->findCondition('Gift Card')->amountFor(0))->toEqual(0, 'Gift Card value should be 0');
     });
 
     test('calculate the subtotal correctly when one condition makes it $0, and the other adds $10', function () {
@@ -1001,31 +775,19 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $couponCode = new CartCondition([
-            'name' => 'Coupon code',
-            'type' => 'discount',
-            'target' => 'subtotal',
-            'order' => '1',
-            'value' => '-100%',
-        ]);
+        $couponCode = Condition::percentage('Coupon code', -100)->type('discount')->order('1');
 
-        $shipping = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'shipping',
-            'target' => 'subtotal',
-            'order' => '2',
-            'value' => '1000',
-        ]);
+        $shipping = Condition::fixed('Shipping', 1000)->type('shipping')->order('2');
 
         $this->cart->condition($couponCode);
         $this->cart->condition($shipping);
 
-        expect($this->cart->getSubTotal())->toEqual(1000, 'Cart should have sub total of 10.00');
-        expect($this->cart->getTotal())->toEqual(1000, 'Cart should have a total of 10.00');
+        expect($this->cart->subtotal())->toEqual(1000, 'Cart should have sub total of 10.00');
+        expect($this->cart->total())->toEqual(1000, 'Cart should have a total of 10.00');
     });
 
     test('calculate the subtotal correctly when one condition makes it $0 (with dollars), and the other adds $10', function () {
@@ -1046,41 +808,26 @@ describe('cart level conditions', function () {
             ],
         ]);
 
-        expect($this->cart->getSubTotal())->toEqual(13724, 'Cart should have sub total of 137.24');
-        expect($this->cart->getTotal())->toEqual(13724, 'Cart should have total of 137.24');
+        expect($this->cart->subtotal())->toEqual(13724, 'Cart should have sub total of 137.24');
+        expect($this->cart->total())->toEqual(13724, 'Cart should have total of 137.24');
 
         // add conditions
-        $couponCode = new CartCondition([
-            'name' => 'Coupon code',
-            'type' => 'discount',
-            'target' => 'subtotal',
-            'order' => '1',
-            'value' => '-13724',
-        ]);
+        $couponCode = Condition::fixed('Coupon code', -13724)->type('discount')->order('1');
 
-        $shipping = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'shipping',
-            'target' => 'subtotal',
-            'order' => '2',
-            'value' => '1000',
-        ]);
+        $shipping = Condition::fixed('Shipping', 1000)->type('shipping')->order('2');
 
         $this->cart->condition($couponCode);
         $this->cart->condition($shipping);
 
-        expect($this->cart->getSubTotal())->toEqual(1000, 'Cart should have sub total of 10.00');
-        expect($this->cart->getTotal())->toEqual(1000, 'Cart should have a total of 10.00');
+        expect($this->cart->subtotal())->toEqual(1000, 'Cart should have sub total of 10.00');
+        expect($this->cart->total())->toEqual(1000, 'Cart should have a total of 10.00');
     });
 
     test('can activate a dollar discount when a minimum amount is met', function () {
-        $condition = new CartCondition([
-            'name' => 'Get $10 off when you spend $100',
-            'type' => 'target',
-            'target' => 'total',
-            'value' => '-1000',
-            'minimum' => 10000,
-        ]);
+        $condition = Condition::fixed('Get $10 off when you spend $100', -1000)
+            ->type('target')
+            ->onTotal()
+            ->minimum(10000);
 
         $this->cart->add([
             'id' => 1,
@@ -1092,7 +839,7 @@ describe('cart level conditions', function () {
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getTotal())->toEqual(9000, 'Cart should have total of 90');
+        expect($this->cart->total())->toEqual(9000, 'Cart should have total of 90');
 
         $this->cart->clearItems();
 
@@ -1104,17 +851,14 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        expect($this->cart->getTotal())->toEqual(17000, 'Cart should have total of 170');
+        expect($this->cart->total())->toEqual(17000, 'Cart should have total of 170');
     });
 
     test('can activate a percentage discount when a minimum amount is met', function () {
-        $condition = new CartCondition([
-            'name' => 'Get 10% off when you spend $100',
-            'type' => 'target',
-            'target' => 'total',
-            'value' => '-10%',
-            'minimum' => 10000,
-        ]);
+        $condition = Condition::percentage('Get 10% off when you spend $100', -10)
+            ->type('target')
+            ->onTotal()
+            ->minimum(10000);
 
         $this->cart->add([
             'id' => 1,
@@ -1126,7 +870,7 @@ describe('cart level conditions', function () {
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getTotal())->toEqual(9000, 'Cart should have total of 90');
+        expect($this->cart->total())->toEqual(9000, 'Cart should have total of 90');
 
         $this->cart->clearItems();
 
@@ -1138,17 +882,11 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        expect($this->cart->getTotal())->toEqual(16200, 'Cart should have total of 162');
+        expect($this->cart->total())->toEqual(16200, 'Cart should have total of 162');
     });
 
     test('can remove a dollar value condition when a maximum is met', function () {
-        $condition = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'target',
-            'target' => 'total',
-            'value' => '1800',
-            'maximum' => 16000,
-        ]);
+        $condition = Condition::fixed('Shipping', 1800)->type('target')->onTotal()->maximum(16000);
 
         $this->cart->add([
             'id' => 1,
@@ -1160,7 +898,7 @@ describe('cart level conditions', function () {
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getTotal())->toEqual(10800, 'Cart should have total of 108');
+        expect($this->cart->total())->toEqual(10800, 'Cart should have total of 108');
 
         $this->cart->clear();
 
@@ -1172,17 +910,11 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        expect($this->cart->getTotal())->toEqual(18000, 'Cart should have total of 180');
+        expect($this->cart->total())->toEqual(18000, 'Cart should have total of 180');
     });
 
     test('can remove a percentage condition when a maximum is met', function () {
-        $condition = new CartCondition([
-            'name' => 'Low Cart Tax',
-            'type' => 'target',
-            'target' => 'total',
-            'value' => '10%',
-            'maximum' => 14000,
-        ]);
+        $condition = Condition::percentage('Low Cart Tax', 10)->type('target')->onTotal()->maximum(14000);
 
         $this->cart->add([
             'id' => 1,
@@ -1194,7 +926,7 @@ describe('cart level conditions', function () {
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getTotal())->toEqual(9900, 'Cart should have total of 99');
+        expect($this->cart->total())->toEqual(9900, 'Cart should have total of 99');
 
         $this->cart->clear();
 
@@ -1206,17 +938,14 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        expect($this->cart->getTotal())->toEqual(18000, 'Cart should have total of 180');
+        expect($this->cart->total())->toEqual(18000, 'Cart should have total of 180');
     });
 
     test('return cart conditions only when they are active', function () {
-        $condition = new CartCondition([
-            'name' => 'Get $10 off when you spend $100',
-            'type' => 'target',
-            'target' => 'total',
-            'value' => '-1000',
-            'minimum' => 10000,
-        ]);
+        $condition = Condition::fixed('Get $10 off when you spend $100', -1000)
+            ->type('target')
+            ->onTotal()
+            ->minimum(10000);
 
         $this->cart->add([
             'id' => 1,
@@ -1228,7 +957,7 @@ describe('cart level conditions', function () {
 
         $this->cart->condition($condition);
 
-        expect($this->cart->getConditions(active: true))->toHaveCount(0, 'Cart should have 0 conditions');
+        expect($this->cart->activeConditions())->toHaveCount(0, 'Cart should have 0 conditions');
 
         $this->cart->clearItems();
 
@@ -1240,23 +969,13 @@ describe('cart level conditions', function () {
             'attributes' => [],
         ]);
 
-        expect($this->cart->getConditions(active: true))->toHaveCount(1, 'Cart should have 1 condition');
+        expect($this->cart->activeConditions())->toHaveCount(1, 'Cart should have 1 condition');
     });
 
     test('can be removed by condition name', function () {
-        $shipping = new CartCondition([
-            'name' => 'Shipping',
-            'type' => 'shipping',
-            'target' => 'total',
-            'value' => '1200',
-        ]);
+        $shipping = Condition::fixed('Shipping', 1200)->type('shipping')->onTotal();
 
-        $tax = new CartCondition([
-            'name' => 'Tax',
-            'type' => 'tax',
-            'target' => 'total',
-            'value' => '250',
-        ]);
+        $tax = Condition::fixed('Tax', 250)->type('tax')->onTotal();
 
         $item = [
             'id' => 456,
@@ -1271,24 +990,20 @@ describe('cart level conditions', function () {
         $this->cart->condition([$shipping, $tax]);
 
         // let's prove first we have now two conditions in the cart
-        expect($this->cart->getConditions()->count())->toEqual(2, 'Cart should have two conditions');
+        expect($this->cart->conditions()->count())->toEqual(2, 'Cart should have two conditions');
 
         // now let's remove a specific condition by condition name
-        $this->cart->removeCartCondition('Tax');
+        $this->cart->removeCondition('Tax');
 
         // cart should have now only 1 condition
-        expect($this->cart->getConditions()->count())->toEqual(1, 'Cart should have one condition');
-        expect($this->cart->getConditions()->first()->getName())->toEqual('Shipping');
+        expect($this->cart->conditions()->count())->toEqual(1, 'Cart should have one condition');
+        expect($this->cart->conditions()->first()->name)->toEqual('Shipping');
     });
 });
 
 describe('item level conditions', function () {
     test('can be added to an item', function () {
-        $saleCondition = new CartCondition([
-            'name' => '5% Discount',
-            'type' => 'sale',
-            'value' => '-5%',
-        ]);
+        $saleCondition = Condition::percentage('5% Discount', -5)->type('sale');
 
         $item = [
             'id' => 1,
@@ -1301,24 +1016,16 @@ describe('item level conditions', function () {
 
         $this->cart->add($item);
 
-        expect($this->cart->get(1)->getPriceSum())->toEqual(1895);
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(1800);
-        expect($this->cart->getSubTotal())->toEqual(1800, 'Cart should have subtotal of 18');
-        expect($this->cart->getTotal())->toEqual(1800, 'Cart should have total of 18');
+        expect($this->cart->get(1)->subtotal())->toEqual(1895);
+        expect($this->cart->get(1)->total())->toEqual(1800);
+        expect($this->cart->subtotal())->toEqual(1800, 'Cart should have subtotal of 18');
+        expect($this->cart->total())->toEqual(1800, 'Cart should have total of 18');
     });
 
     test('can be removed by name', function () {
-        $itemCondition1 = new CartCondition([
-            'name' => '5% Site Wide Sale',
-            'type' => 'sale',
-            'value' => '-5%',
-        ]);
+        $itemCondition1 = Condition::percentage('5% Site Wide Sale', -5)->type('sale');
 
-        $itemCondition2 = new CartCondition([
-            'name' => 'Mother\'s Day Gift Pack',
-            'type' => 'promo',
-            'value' => '-2500',
-        ]);
+        $itemCondition2 = Condition::fixed('Mother\'s Day Gift Pack', -2500)->type('promo');
 
         $item = [
             'id' => 1,
@@ -1339,27 +1046,15 @@ describe('item level conditions', function () {
 
         // now we should have only 1 condition left on that item
         expect($this->cart->get(1)->conditions)->toHaveCount(1, 'Item should have one condition left');
-        expect($this->cart->get(1)->conditions[0]->getName())->toEqual('Mother\'s Day Gift Pack');
+        expect($this->cart->get(1)->conditions[0]->name)->toEqual('Mother\'s Day Gift Pack');
     });
 
     test('can add item with multiple negative item conditions', function () {
-        $saleCondition = new CartCondition([
-            'name' => '5% Sale',
-            'type' => 'sale',
-            'value' => '-5%',
-        ]);
+        $saleCondition = Condition::percentage('5% Sale', -5)->type('sale');
 
-        $tenOff = new CartCondition([
-            'name' => '$10 Off',
-            'type' => 'promo',
-            'value' => '-1000',
-        ]);
+        $tenOff = Condition::fixed('$10 Off', -1000)->type('promo');
 
-        $randomCondition = new CartCondition([
-            'name' => 'Winner',
-            'type' => 'winner',
-            'value' => '-1000',
-        ]);
+        $randomCondition = Condition::fixed('Winner', -1000)->type('winner');
 
         $item = [
             'id' => 1,
@@ -1372,30 +1067,18 @@ describe('item level conditions', function () {
 
         $this->cart->add($item);
 
-        expect($this->cart->get(1)->getPriceSum())->toEqual(36980, 'Item subtotal with 1 item should be 369.80');
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(33131, 'Item subtotal with 1 item should be 331.31');
-        expect($this->cart->getSubTotal())->toEqual(33131, 'Cart subtotal with 1 item should be 331.31');
-        expect($this->cart->getTotal())->toEqual(33131, 'Cart total with 1 item should be 331.31');
+        expect($this->cart->get(1)->subtotal())->toEqual(36980, 'Item subtotal with 1 item should be 369.80');
+        expect($this->cart->get(1)->total())->toEqual(33131, 'Item subtotal with 1 item should be 331.31');
+        expect($this->cart->subtotal())->toEqual(33131, 'Cart subtotal with 1 item should be 331.31');
+        expect($this->cart->total())->toEqual(33131, 'Cart total with 1 item should be 331.31');
     });
 
     test('can add item with multiple positive item conditions', function () {
-        $saleCondition = new CartCondition([
-            'name' => '5% Surcharge',
-            'type' => 'surcharge',
-            'value' => '5%',
-        ]);
+        $saleCondition = Condition::percentage('5% Surcharge', 5)->type('surcharge');
 
-        $tenOff = new CartCondition([
-            'name' => 'Handling',
-            'type' => 'handling',
-            'value' => '899',
-        ]);
+        $tenOff = Condition::fixed('Handling', 899)->type('handling');
 
-        $randomCondition = new CartCondition([
-            'name' => 'Item Protection',
-            'type' => 'winner',
-            'value' => '1449',
-        ]);
+        $randomCondition = Condition::fixed('Item Protection', 1449)->type('winner');
 
         $item = [
             'id' => 1,
@@ -1408,10 +1091,10 @@ describe('item level conditions', function () {
 
         $this->cart->add($item);
 
-        expect($this->cart->get(1)->getPriceSum())->toEqual(36980, 'Item subtotal with 1 item should be 369.80');
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(41177, 'Item subtotal with 1 item should be 411.77');
-        expect($this->cart->getSubTotal())->toEqual(41177, 'Cart subtotal with 1 item should be 411.77');
-        expect($this->cart->getTotal())->toEqual(41177, 'Cart total with 1 item should be 411.77');
+        expect($this->cart->get(1)->subtotal())->toEqual(36980, 'Item subtotal with 1 item should be 369.80');
+        expect($this->cart->get(1)->total())->toEqual(41177, 'Item subtotal with 1 item should be 411.77');
+        expect($this->cart->subtotal())->toEqual(41177, 'Cart subtotal with 1 item should be 411.77');
+        expect($this->cart->total())->toEqual(41177, 'Cart total with 1 item should be 411.77');
     });
 
     test('can add item condition to an item that already has conditions', function () {
@@ -1427,17 +1110,9 @@ describe('item level conditions', function () {
 
         $this->cart->add($items);
 
-        $discount = new CartCondition([
-            'name' => '$25 Off',
-            'type' => 'promo',
-            'value' => '-2500',
-        ]);
+        $discount = Condition::fixed('$25 Off', -2500)->type('promo');
 
-        $childrenDiscount = new CartCondition([
-            'name' => '5% Off Childrens Items',
-            'type' => 'coupon',
-            'value' => '-5%',
-        ]);
+        $childrenDiscount = Condition::percentage('5% Off Childrens Items', -5)->type('coupon');
 
         $item = [
             'id' => 2,
@@ -1468,32 +1143,20 @@ describe('item level conditions', function () {
             'attributes' => [],
         ];
 
-        $condition = new CartCondition([
-            'name' => '$25 Discount',
-            'type' => 'promo',
-            'value' => '-2500',
-        ]);
+        $condition = Condition::fixed('$25 Discount', -2500)->type('promo');
 
         $this->cart->add($item);
         $this->cart->addItemCondition(1, $condition);
 
         // Since the product price is 20 and the condition reduces it by 25,
         // check that the item's price has been prevented from dropping below zero.
-        expect($this->cart->get(1)->getPriceSumWithConditions())->toEqual(0, "The item's price should be prevented from going below zero.");
+        expect($this->cart->get(1)->total())->toEqual(0, "The item's price should be prevented from going below zero.");
     });
 
     test('can be removed by condition name', function () {
-        $heavyItemSurcharge = new CartCondition([
-            'name' => 'Heavy Item Surcharge',
-            'type' => 'surcharge',
-            'value' => '1000',
-        ]);
+        $heavyItemSurcharge = Condition::fixed('Heavy Item Surcharge', 1000)->type('surcharge');
 
-        $tax = new CartCondition([
-            'name' => 'Tax',
-            'type' => 'tax',
-            'value' => '10%',
-        ]);
+        $tax = Condition::percentage('Tax', 10)->type('tax');
 
         $item = [
             'id' => 12,

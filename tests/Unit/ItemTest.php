@@ -1,7 +1,7 @@
 <?php
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Exceptions\UnknownModelException;
 use Wearepixel\Cart\Tests\Helpers\MockProduct;
@@ -27,7 +27,7 @@ test('item get sum price using property', function () {
 
     $item = $this->cart->get(455);
 
-    expect($item->getPriceSum())->toEqual(20198, 'Item summed price should be 201.98');
+    expect($item->subtotal())->toEqual(20198, 'Item summed price should be 201.98');
 });
 
 test('item get sum price using array style', function () {
@@ -35,7 +35,7 @@ test('item get sum price using array style', function () {
 
     $item = $this->cart->get(455);
 
-    expect($item->getPriceSum())->toEqual(20198, 'Item summed price should be 201.98');
+    expect($item->subtotal())->toEqual(20198, 'Item summed price should be 201.98');
 });
 
 test('item get conditions empty', function () {
@@ -43,29 +43,19 @@ test('item get conditions empty', function () {
 
     $item = $this->cart->get(455);
 
-    expect($item->getConditions())->toBeEmpty('Item should have no conditions');
+    expect($item->conditions)->toBeEmpty('Item should have no conditions');
 });
 
 test('item get conditions with conditions', function () {
-    $itemCondition1 = new CartCondition([
-        'name' => 'SALE 5%',
-        'type' => 'sale',
-        'target' => 'item',
-        'value' => '-5%',
-    ]);
+    $itemCondition1 = Condition::percentage('SALE 5%', -5)->type('sale');
 
-    $itemCondition2 = new CartCondition([
-        'name' => 'Item Gift Pack 25.00',
-        'type' => 'promo',
-        'target' => 'item',
-        'value' => '-2500',
-    ]);
+    $itemCondition2 = Condition::fixed('Item Gift Pack 25.00', -2500)->type('promo');
 
     $this->cart->add(455, 'Sample Item', 10099, 2, [], [$itemCondition1, $itemCondition2]);
 
     $item = $this->cart->get(455);
 
-    expect($item->getConditions())->toHaveCount(2, 'Item should have two conditions');
+    expect($item->conditions)->toHaveCount(2, 'Item should have two conditions');
 });
 
 test('item associate model', function () {

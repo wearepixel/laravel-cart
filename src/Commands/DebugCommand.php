@@ -48,15 +48,15 @@ class DebugCommand extends Command
 
     public static function debugData(Cart $cart): array
     {
-        $items = $cart->getContent();
+        $items = $cart->items();
 
         return [
             'driver' => $cart->getDriver()->getDriverName(),
             'item_count' => $items->count(),
-            'total_quantity' => (int) $cart->getTotalQuantity(),
-            'subtotal' => $cart->getSubTotal(),
-            'total' => $cart->getTotal(),
-            'conditions' => $cart->getConditions()->map(fn ($c) => $c->getName())->values()->toArray(),
+            'total_quantity' => (int) $cart->quantity(),
+            'subtotal' => $cart->subtotal(),
+            'total' => $cart->total(),
+            'conditions' => $cart->conditions()->map(fn ($c) => $c->name)->values()->toArray(),
             'items' => $items->map(fn ($item) => [
                 $item->id,
                 $item->name,

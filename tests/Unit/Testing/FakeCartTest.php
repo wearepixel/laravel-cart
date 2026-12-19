@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\AssertionFailedError;
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Testing\CartFactory;
 use Wearepixel\Cart\Tests\Helpers\SessionMock;
@@ -40,7 +40,7 @@ describe('Cart::fake()', function () {
         $this->cart->add(1, 'Widget', 5000, 2);
 
         expect($this->cart->isEmpty())->toBeFalse();
-        expect($this->cart->getContent()->count())->toBe(1);
+        expect($this->cart->items()->count())->toBe(1);
     });
 
     test('assertContains passes when item is in cart', function () {
@@ -71,11 +71,11 @@ describe('Cart::fake()', function () {
         expect(fn () => $this->cart->assertTotalQuantity(3))->not->toThrow(AssertionFailedError::class);
     });
 
-    test('assertSubTotal passes with correct subtotal', function () {
+    test('assertSubtotal passes with correct subtotal', function () {
         $this->cart->fake();
         $this->cart->add(1, 'Widget', 5000, 2);
 
-        expect(fn () => $this->cart->assertSubTotal(10000))->not->toThrow(AssertionFailedError::class);
+        expect(fn () => $this->cart->assertSubtotal(10000))->not->toThrow(AssertionFailedError::class);
     });
 
     test('assertTotal passes with correct total', function () {
@@ -87,7 +87,7 @@ describe('Cart::fake()', function () {
 
     test('assertConditionApplied passes when condition exists', function () {
         $this->cart->fake();
-        $this->cart->condition(new CartCondition(['name' => 'GST', 'type' => 'tax', 'value' => '10%', 'target' => 'subtotal']));
+        $this->cart->condition(Condition::percentage('GST', 10)->type('tax'));
 
         expect(fn () => $this->cart->assertConditionApplied('GST'))->not->toThrow(AssertionFailedError::class);
     });

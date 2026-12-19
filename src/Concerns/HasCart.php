@@ -12,7 +12,7 @@ trait HasCart
 
     public int $cartTotal = 0;
 
-    public int $cartSubTotal = 0;
+    public int $cartSubtotal = 0;
 
     public int $cartCount = 0;
 
@@ -25,10 +25,10 @@ trait HasCart
     {
         $cart = $this->getCart();
 
-        $this->cartItems = $cart->getContent()->toArray();
-        $this->cartSubTotal = $cart->getSubTotal();
-        $this->cartTotal = $cart->getTotal();
-        $this->cartCount = (int) $cart->getTotalQuantity();
+        $this->cartItems = $cart->items()->toArray();
+        $this->cartSubtotal = $cart->subtotal();
+        $this->cartTotal = $cart->total();
+        $this->cartCount = (int) $cart->quantity();
     }
 
     public function cartAdd(

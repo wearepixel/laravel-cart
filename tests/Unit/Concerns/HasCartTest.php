@@ -11,7 +11,7 @@ class FakeComponent
 
     public array $cartItems = [];
     public int $cartTotal = 0;
-    public int $cartSubTotal = 0;
+    public int $cartSubtotal = 0;
     public int $cartCount = 0;
 
     public function __construct(private Cart $cart) {}
@@ -53,7 +53,7 @@ describe('HasCart trait', function () {
         $this->component->cartAdd(1, 'Widget', 5000, 1);
 
         expect($this->component->cartCount)->toBe(1);
-        expect($this->component->cartSubTotal)->toBe(5000);
+        expect($this->component->cartSubtotal)->toBe(5000);
     });
 
     test('cartRemove() removes an item and refreshes state', function () {

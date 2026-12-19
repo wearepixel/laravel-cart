@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Wearepixel\Cart\Testing;
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Coupons\Coupon;
 
 class CartFactory
@@ -14,7 +14,7 @@ class CartFactory
 
     public function withItems(int $count): static
     {
-        $start = $this->cart->getContent()->count() + 1;
+        $start = $this->cart->items()->count() + 1;
         for ($i = $start; $i < $start + $count; $i++) {
             $this->cart->add($i, "Test Item {$i}", 1000, 1);
         }
@@ -22,7 +22,7 @@ class CartFactory
         return $this;
     }
 
-    public function withCondition(CartCondition $condition): static
+    public function withCondition(Condition $condition): static
     {
         $this->cart->condition($condition);
 

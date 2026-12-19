@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Exceptions\InvalidCouponException;
@@ -78,8 +78,8 @@ describe('Cart first-class objects', function () {
     test('Cart::coupon() applies condition from a Coupon instance', function () {
         $this->cart->coupon(new TestCoupon);
 
-        expect($this->cart->getCondition('SAVE10'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getSubTotal())->toEqual(9000);
+        expect($this->cart->findCondition('SAVE10'))->toBeInstanceOf(Condition::class);
+        expect($this->cart->subtotal())->toEqual(9000);
     });
 
     test('Cart::coupon() throws when coupon is invalid', function () {
@@ -90,26 +90,21 @@ describe('Cart first-class objects', function () {
     test('Cart::tax() applies condition from a TaxRule instance', function () {
         $this->cart->tax(new TestTax);
 
-        expect($this->cart->getCondition('GST'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getSubTotal())->toEqual(11000);
+        expect($this->cart->findCondition('GST'))->toBeInstanceOf(Condition::class);
+        expect($this->cart->subtotal())->toEqual(11000);
     });
 
     test('Cart::shipping() applies condition from a ShippingRate instance', function () {
         $this->cart->shipping(new TestShipping);
 
-        expect($this->cart->getCondition('Flat Rate'))->toBeInstanceOf(CartCondition::class);
-        expect($this->cart->getTotal())->toEqual(11000);
+        expect($this->cart->findCondition('Flat Rate'))->toBeInstanceOf(Condition::class);
+        expect($this->cart->total())->toEqual(11000);
     });
 
     test('raw Cart::condition() still works alongside first-class objects', function () {
         $this->cart->coupon(new TestCoupon);
-        $this->cart->condition(new CartCondition([
-            'name' => 'Manual Discount',
-            'type' => 'discount',
-            'value' => '-500',
-            'target' => 'subtotal',
-        ]));
+        $this->cart->condition(Condition::fixed('Manual Discount', -500)->type('discount'));
 
-        expect($this->cart->getConditions()->count())->toBe(2);
+        expect($this->cart->conditions()->count())->toBe(2);
     });
 });

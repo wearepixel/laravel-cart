@@ -56,7 +56,7 @@ test('the cart survives the session id changing at login', function () {
 
     $cart = cartForRequest($session);
 
-    expect($cart->getContent()->count())->toBe(1);
+    expect($cart->items()->count())->toBe(1);
     expect($cart->has(1))->toBeTrue();
 });
 

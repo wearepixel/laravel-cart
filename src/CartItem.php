@@ -25,7 +25,7 @@ final class CartItem implements Arrayable, JsonSerializable
 
     /**
      * @param  int  $price  Unit price in minor units.
-     * @param  list<CartCondition>  $conditions
+     * @param  list<Condition>  $conditions
      * @param  class-string|null  $associatedModel
      *
      * @throws InvalidItemException
@@ -96,7 +96,7 @@ final class CartItem implements Arrayable, JsonSerializable
                 $price,
                 $quantity,
                 new ItemAttributeCollection($data['attributes'] ?? []),
-                array_map(fn (array $condition) => new CartCondition($condition), $data['conditions'] ?? []),
+                array_map(fn (array $condition) => Condition::fromArray($condition), $data['conditions'] ?? []),
                 $associatedModel,
             );
         } catch (InvalidItemException|InvalidConditionException) {
@@ -105,7 +105,7 @@ final class CartItem implements Arrayable, JsonSerializable
     }
 
     /**
-     * @param  array{name?: string, price?: int, quantity?: int|float, attributes?: ItemAttributeCollection, conditions?: list<CartCondition>, associatedModel?: ?string}  $changes
+     * @param  array{name?: string, price?: int, quantity?: int|float, attributes?: ItemAttributeCollection, conditions?: list<Condition>, associatedModel?: ?string}  $changes
      *
      * @throws InvalidItemException
      */
@@ -129,17 +129,9 @@ final class CartItem implements Arrayable, JsonSerializable
     }
 
     /**
-     * @return list<CartCondition>
-     */
-    public function getConditions(): array
-    {
-        return $this->conditions;
-    }
-
-    /**
      * The line total before conditions.
      */
-    public function getPriceSum(): int
+    public function subtotal(): int
     {
         return Money::multiply($this->price, $this->quantity);
     }
@@ -147,7 +139,7 @@ final class CartItem implements Arrayable, JsonSerializable
     /**
      * The unit price after the item's conditions.
      */
-    public function getPriceWithConditions(): int
+    public function unitPrice(): int
     {
         return $this->priceOfUnit(1, ignoreLimits: true);
     }
@@ -155,12 +147,12 @@ final class CartItem implements Arrayable, JsonSerializable
     /**
      * The line total after the item's conditions.
      */
-    public function getPriceSumWithConditions(): int
+    public function total(): int
     {
-        $hasLimit = array_any($this->conditions, fn (CartCondition $c) => $c->getAppliesToQuantity() !== null);
+        $hasLimit = array_any($this->conditions, fn (Condition $c) => $c->appliesTo !== null);
 
         if (! $hasLimit) {
-            return Money::multiply($this->getPriceWithConditions(), $this->quantity);
+            return Money::multiply($this->unitPrice(), $this->quantity);
         }
 
         $wholeUnits = (int) floor($this->quantity);
@@ -190,7 +182,7 @@ final class CartItem implements Arrayable, JsonSerializable
             'price' => $this->price,
             'quantity' => $this->quantity,
             'attributes' => $this->attributes->toArray(),
-            'conditions' => array_map(fn (CartCondition $c) => $c->toArray(), $this->conditions),
+            'conditions' => array_map(fn (Condition $c) => $c->toArray(), $this->conditions),
         ];
 
         if ($this->associatedModel !== null) {
@@ -210,10 +202,10 @@ final class CartItem implements Arrayable, JsonSerializable
         $price = $this->price;
 
         foreach ($this->conditions as $condition) {
-            $limit = $condition->getAppliesToQuantity();
+            $limit = $condition->appliesTo;
 
             if ($ignoreLimits || $limit === null || $unit <= $limit) {
-                $price = $condition->applyCondition($price);
+                $price = $condition->apply($price);
             }
         }
 

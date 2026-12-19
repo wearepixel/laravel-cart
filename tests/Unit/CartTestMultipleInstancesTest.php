@@ -54,7 +54,7 @@ test('cart multiple instances', function () {
     $this->cart1->add($itemsForCart1);
 
     expect($this->cart1->isEmpty())->toBeFalse('Cart should not be empty');
-    expect($this->cart1->getContent()->toArray())->toHaveCount(3, 'Cart should have 3 items');
+    expect($this->cart1->items()->toArray())->toHaveCount(3, 'Cart should have 3 items');
     expect($this->cart1->getInstanceName())->toEqual('shopping', 'Cart 1 should have instance name of "shopping"');
 
     // add 1 item on cart 2
@@ -71,6 +71,6 @@ test('cart multiple instances', function () {
     $this->cart2->add($itemsForCart2);
 
     expect($this->cart2->isEmpty())->toBeFalse('Cart should not be empty');
-    expect($this->cart2->getContent()->toArray())->toHaveCount(1, 'Cart should have 3 items');
+    expect($this->cart2->items()->toArray())->toHaveCount(1, 'Cart should have 3 items');
     expect($this->cart2->getInstanceName())->toEqual('wishlist', 'Cart 2 should have instance name of "wishlist"');
 });

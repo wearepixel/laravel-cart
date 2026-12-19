@@ -25,22 +25,22 @@ Cart::getSubTotal(); // 201.98
 ```php
 Cart::add(455, 'Sample Item', 10099, 2);
 
-Cart::getSubTotal(); // 20198
+Cart::subtotal(); // 20198
 ```
 
 What to change:
 
 - **Prices.** Pass integers to `Cart::add()` and `Cart::update()`. A float, a string or a missing price throws `InvalidItemException`, so a price that was not converted fails loudly instead of being read as cents.
-- **Fixed condition values.** `'-5'` meant 5.00 off and now means 0.05 off. Write `'-500'`. A decimal such as `'-5.00'` throws `InvalidConditionException`. Percentages are unchanged, with up to four decimal places.
+- **Fixed condition values.** `'-5'` meant 5.00 off and now means 0.05 off. Write `Condition::fixed('Gift card', -500)`. A decimal such as `'-5.00'` throws `InvalidConditionException`. Percentages are unchanged, with up to four decimal places.
 - **Condition `minimum` and `maximum`.** Integers in minor units.
 - **Coupon, tax rule and shipping rate classes.** `$minimum` and `$maximum` are typed `?int`, and a fixed `$value` is in minor units.
 - **Displaying amounts.** Format when you display, for example `Number::currency($total / 100, 'AUD')`.
-- **Livewire.** `$cartTotal` and `$cartSubTotal` on the `HasCart` trait are integers.
-- **Test assertions.** `assertSubTotal()` and `assertTotal()` take integers and compare exactly.
+- **Livewire.** `$cartTotal` and `$cartSubtotal` (renamed from `$cartSubTotal`) on the `HasCart` trait are integers.
+- **Test assertions.** `assertSubtotal()` (renamed from `assertSubTotal()`) and `assertTotal()` take integers and compare exactly.
 
 ### Cart items are typed objects
 
-`Cart::get()` and `Cart::getContent()` return `CartItem` objects. In 3.x an item was a collection read through array access and magic properties.
+`Cart::get()` and `Cart::items()` return `CartItem` objects. In 3.x an item was a collection read through array access and magic properties.
 
 **Before:**
 
@@ -59,7 +59,7 @@ $item = Cart::get(455);
 
 $item->price;      // int
 $item->quantity;   // int|float
-$item->conditions; // always a list of CartCondition
+$item->conditions; // always a list of Condition
 ```
 
 What to change:
@@ -72,6 +72,101 @@ What to change:
 - **Events.** The `LaravelCart.Adding` and `LaravelCart.Added` listeners receive the `CartItem` where they received an array.
 - **`ItemCollection` is removed.** Type hints become `CartItem`.
 
+### Conditions are built with named constructors
+
+`CartCondition` is now `Condition`. It is built with `Condition::percentage()` or `Condition::fixed()` and is immutable: each method returns a new condition.
+
+**Before:**
+
+```php
+use Wearepixel\Cart\CartCondition;
+
+$sale = new CartCondition([
+    'name' => 'Summer Sale',
+    'type' => 'sale',
+    'target' => 'total',
+    'value' => '-10%',
+    'order' => 2,
+    'minimum' => 50.00,
+]);
+
+$sale->getName();
+$sale->getValue();
+```
+
+**After:**
+
+```php
+use Wearepixel\Cart\Condition;
+
+$sale = Condition::percentage('Summer Sale', -10)
+    ->type('sale')
+    ->onTotal()
+    ->order(2)
+    ->minimum(5000);
+
+$sale->name;
+$sale->value; // "-10%"
+```
+
+| 3.x array key or method | 4.0 |
+|---|---|
+| `'value' => '-10%'` | `Condition::percentage($name, -10)` |
+| `'value' => '-5'` (5.00 off) | `Condition::fixed($name, -500)` |
+| `'type' => 'sale'` | `->type('sale')` |
+| `'target' => 'total'` | `->onTotal()`. The subtotal is the default; `->onSubtotal()` says so explicitly |
+| `'order' => 2` | `->order(2)` |
+| `'minimum'`, `'maximum'` | `->minimum(5000)`, `->maximum(90000)` |
+| `'applies_to' => 1` | `->forFirst(1)` |
+| `'attributes' => [...]` | `->attributes([...])` |
+| `getName()`, `getType()`, `getValue()`, `getOrder()`, `getMinimum()`, `getMaximum()`, `getAttributes()` | the `name`, `type`, `value`, `order`, `minimum`, `maximum` and `attributes` properties |
+| `getTarget()` | `target`, a `ConditionTarget` enum. `->target->value` is the string |
+| `getAppliesToQuantity()` | `appliesTo` |
+| `applyCondition($amount)` | `apply($amount)` |
+| `getCalculatedValue($amount)` | `amountFor($amount)` |
+
+What to change:
+
+- **`new CartCondition([...])` is gone.** Use the named constructors. For conditions kept in config or a database, `Condition::fromArray()` reads the same keys as before, and `toArray()` writes them.
+- **Only `Condition` objects are accepted** by `Cart::condition()`, `Cart::add()` and `Cart::update()`. In 3.x an item could be given condition data as an array.
+- **A target is `subtotal` or `total`.** Any other string throws `InvalidConditionException`. An item condition needs no target.
+- **`setValue()` and `setOrder()` are removed.** Build a new condition and add it again; a condition with the same name replaces the old one.
+- **`getCalculatedValue()` with no argument is removed.** A condition no longer remembers the last amount it was applied to. Use `amountFor($amount)`, or `Cart::conditionValue($name)` for a condition on the cart.
+- **`value` has no plus sign.** `'+1000'` is read back as `'1000'`.
+- **`CartConditionCollection` is `ConditionCollection`**, and the `CartConditionable` contract is `Conditionable`.
+- **The validator classes are removed:** `Validators\Validator`, `CartItemValidator` and `CartConditionValidator`.
+
+### Renamed methods
+
+The `get` prefixes are gone. Search and replace covers each of these.
+
+| 3.x | 4.0 |
+|---|---|
+| `Cart::getContent()` | `Cart::items()` |
+| `Cart::getSubTotal()` | `Cart::subtotal()` |
+| `Cart::getSubTotalWithoutConditions()` | `Cart::subtotalWithoutConditions()` |
+| `Cart::getTotal()` | `Cart::total()` |
+| `Cart::getTotalQuantity()` | `Cart::quantity()` |
+| `Cart::getConditions()` | `Cart::conditions()` |
+| `Cart::getConditions(active: true)` | `Cart::activeConditions()` |
+| `Cart::getConditions(array: true)` | `Cart::conditions()->toArray()` |
+| `Cart::getCondition($name)` | `Cart::findCondition($name)` |
+| `Cart::getConditionsByType($type)` | `Cart::conditionsOfType($type)` |
+| `Cart::removeConditionsByType($type)` | `Cart::removeConditionsOfType($type)` |
+| `Cart::removeCartCondition($name)` | `Cart::removeCondition($name)` |
+| `Cart::clearCartConditions()` | `Cart::clearConditions()` |
+| `Cart::getCalculatedValueForCondition($name)` | `Cart::conditionValue($name)` |
+| `Cart::assertSubTotal()` | `Cart::assertSubtotal()` |
+| `$item->getPriceSum()` | `$item->subtotal()` |
+| `$item->getPriceWithConditions()` | `$item->unitPrice()` |
+| `$item->getPriceSumWithConditions()` | `$item->total()` |
+| `$item->getConditions()` | `$item->conditions` |
+| `$cartSubTotal` on `HasCart` | `$cartSubtotal` |
+
+The facade class is `Wearepixel\Cart\Facades\Cart`, renamed from `CartFacade`. The `Cart` alias is unchanged, so `use Cart;` keeps working; change any `use Wearepixel\Cart\Facades\CartFacade;`.
+
+`Cart::getDriver()`, `getSessionKey()`, `setSessionKey()` and `getInstanceName()` keep their names for now.
+
 ### Rounding
 
 A percentage is rounded to a whole minor unit when it is applied, half away from zero. Each condition therefore has a whole amount, and those amounts add up to the total.
@@ -81,7 +176,7 @@ With several percentage conditions a total can differ by a minor unit from 3.x, 
 ### Removed
 
 - The `format_numbers`, `decimals` and `round_mode` config keys, and the `LARAVEL_CART_FORMAT_VALUES`, `LARAVEL_CART_DECIMALS` and `LARAVEL_CART_ROUND_MODE` environment variables. Delete them from `config/cart.php`.
-- The `$formatted` argument of `getSubTotal()`, `getSubTotalWithoutConditions()`, `getPriceWithConditions()` and `getPriceSumWithConditions()`.
+- The `$formatted` argument of the amount methods.
 - `Cart::setConfig()`, and the config argument of the `Cart` constructor: `new Cart($driver, $events, 'cart')`.
 
 ### Carts saved by 3.x
@@ -98,13 +193,12 @@ This does not cover carts you key yourself with `Cart::setSessionKey()`, for exa
 ### Item conditions
 
 - A percentage on an item is applied to the unit price and rounded, then multiplied by the quantity, so the discounted unit price times the quantity is always the line total. For very small prices this differs from 3.x: a 0.05 item at 10% off, quantity 100, is 4.00 rather than 4.50.
-- Item conditions are validated when they are set through `Cart::update()`, and are stored as a list. After `removeItemCondition()` the remaining conditions are reindexed from 0.
+- Item conditions must be `Condition` objects, on `Cart::add()` and `Cart::update()` alike, and are stored as a list. After `removeItemCondition()` the remaining conditions are reindexed from 0.
 - A condition with `applies_to` now charges for the part of a unit left over in a fractional quantity. In 3.x that part was free.
-- `getConditions(active: true)` returns the conditions the totals actually used.
 
-### `getCalculatedValueForCondition()`
+### `Cart::conditionValue()`
 
-It now returns the amount the condition actually changed the cart by. In 3.x it could disagree with the totals: it ignored item conditions, `minimum` and `maximum`, and whether the condition targeted the subtotal or the total. A condition that does not apply returns 0, and a discount larger than the amount returns only what it removed.
+`getCalculatedValueForCondition()` is now `Cart::conditionValue()`, and returns the amount the condition actually changed the cart by. In 3.x it could disagree with the totals: it ignored item conditions, `minimum` and `maximum`, and whether the condition targeted the subtotal or the total. A condition that does not apply returns 0, and a discount larger than the amount returns only what it removed.
 
 ## v2.x to v3.0
 

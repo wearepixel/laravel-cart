@@ -1,8 +1,8 @@
 <?php
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
 use Wearepixel\Cart\CartItem;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\SessionDriver;
 use Wearepixel\Cart\Exceptions\InvalidItemException;
 use Wearepixel\Cart\ItemAttributeCollection;
@@ -17,9 +17,9 @@ beforeEach(function () {
     $this->cart = new Cart(new SessionDriver($this->session, 'SAMPLESESSIONKEY'), $events, 'shopping');
 });
 
-function sale(string $name = 'Sale', string $value = '-10%'): CartCondition
+function sale(string $name = 'Sale', string $value = '-10%'): Condition
 {
-    return new CartCondition(['name' => $name, 'type' => 'sale', 'value' => $value]);
+    return Condition::fromArray(['name' => $name, 'type' => 'sale', 'value' => $value]);
 }
 
 test('an item has typed properties', function () {
@@ -35,7 +35,7 @@ test('an item has typed properties', function () {
     expect($item->attributes)->toBeInstanceOf(ItemAttributeCollection::class);
     expect($item->attributes->size)->toBe('L');
     expect($item->conditions)->toHaveCount(1);
-    expect($item->conditions[0]->getName())->toBe('Sale');
+    expect($item->conditions[0]->name)->toBe('Sale');
     expect($item->associatedModel)->toBeNull();
     expect($item->model)->toBeNull();
 });
@@ -61,8 +61,8 @@ test('an item is stored and read back unchanged', function () {
         'quantity' => 2.5,
         'attributes' => ['size' => 'L'],
         'conditions' => [
-            ['name' => 'Sale', 'type' => 'sale', 'value' => '-10%'],
-            ['name' => 'Clearance', 'type' => 'sale', 'value' => '-500'],
+            ['name' => 'Sale', 'type' => 'sale', 'target' => 'subtotal', 'value' => '-10%', 'order' => 0],
+            ['name' => 'Clearance', 'type' => 'sale', 'target' => 'subtotal', 'value' => '-500', 'order' => 0],
         ],
         'associatedModel' => MockProduct::class,
     ]);
@@ -77,8 +77,8 @@ test('stored data that is not an item is left out', function (array $data) {
         2 => ['id' => 2, 'name' => 'Good Item', 'price' => 500, 'quantity' => 1, 'attributes' => [], 'conditions' => []],
     ]);
 
-    expect($this->cart->getContent()->keys()->all())->toBe([2]);
-    expect($this->cart->getTotal())->toBe(500);
+    expect($this->cart->items()->keys()->all())->toBe([2]);
+    expect($this->cart->total())->toBe(500);
 })->with([
     'a float price' => [['id' => 1, 'name' => 'Item', 'price' => 5.0, 'quantity' => 1]],
     'no name' => [['id' => 1, 'price' => 500, 'quantity' => 1]],
@@ -103,7 +103,7 @@ test('the id of an item cannot be updated', function () {
 
     expect(fn () => $this->cart->update(455, ['id' => 456]))->toThrow(InvalidItemException::class);
 
-    expect($this->cart->getContent()->keys()->all())->toBe([455]);
+    expect($this->cart->items()->keys()->all())->toBe([455]);
 });
 
 test('updating an item that is not in the cart does nothing', function () {
@@ -116,8 +116,8 @@ test('a condition added to an item is kept alongside the one it already has', fu
 
     $this->cart->addItemCondition(455, sale('Clearance', '-500'));
 
-    expect(array_map(fn (CartCondition $c) => $c->getName(), $this->cart->get(455)->conditions))->toBe(['Sale', 'Clearance']);
-    expect($this->cart->get(455)->getPriceSumWithConditions())->toBe(8500);
+    expect(array_map(fn (Condition $c) => $c->name, $this->cart->get(455)->conditions))->toBe(['Sale', 'Clearance']);
+    expect($this->cart->get(455)->total())->toBe(8500);
 });
 
 test('an item can be associated with a model instance', function () {
@@ -139,6 +139,6 @@ test('items serialise to arrays for Livewire, Inertia and JSON', function () {
 
     $expected = ['id' => 455, 'name' => 'Sample Item', 'price' => 10099, 'quantity' => 2, 'attributes' => ['size' => 'L'], 'conditions' => []];
 
-    expect($this->cart->getContent()->toArray())->toBe([455 => $expected]);
-    expect(json_decode(json_encode($this->cart->getContent()), true))->toBe(['455' => $expected]);
+    expect($this->cart->items()->toArray())->toBe([455 => $expected]);
+    expect(json_decode(json_encode($this->cart->items()), true))->toBe(['455' => $expected]);
 });

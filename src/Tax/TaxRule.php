@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Wearepixel\Cart\Tax;
 
-use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\Contracts\CartConditionable;
+use Wearepixel\Cart\Condition;
+use Wearepixel\Cart\Contracts\Conditionable;
 use Wearepixel\Cart\Exceptions\InvalidTaxRuleException;
 
-abstract class TaxRule implements CartConditionable
+abstract class TaxRule implements Conditionable
 {
     protected string $name;
 
@@ -22,7 +22,7 @@ abstract class TaxRule implements CartConditionable
 
     abstract public function isApplicable(): bool;
 
-    public function toCondition(): CartCondition
+    public function toCondition(): Condition
     {
         if (! $this->isApplicable()) {
             throw new InvalidTaxRuleException("Tax rule [{$this->name}] is not applicable.");
@@ -43,6 +43,6 @@ abstract class TaxRule implements CartConditionable
             $data['maximum'] = $this->maximum;
         }
 
-        return new CartCondition($data);
+        return Condition::fromArray($data);
     }
 }

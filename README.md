@@ -24,21 +24,16 @@ composer require wearepixel/laravel-cart
 ## Usage
 
 ```php
-use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\Facades\CartFacade as Cart;
+use Wearepixel\Cart\Condition;
+use Wearepixel\Cart\Facades\Cart;
 
 // Amounts are integers in minor units: 10000 is 100.00.
 Cart::add(455, 'Sample Item', 10000, 2, ['size' => 'L']);
 
-Cart::condition(new CartCondition([
-    'name'   => 'GST',
-    'type'   => 'tax',
-    'target' => 'subtotal',
-    'value'  => '10%',
-]));
+Cart::condition(Condition::percentage('GST', 10)->type('tax'));
 
-Cart::getSubTotal(); // 22000
-Cart::getTotal();    // 22000
+Cart::subtotal(); // 22000
+Cart::total();    // 22000
 
 Cart::update(455, ['quantity' => 1]); // adds 1, so the quantity is now 3
 Cart::remove(455);

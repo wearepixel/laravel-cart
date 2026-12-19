@@ -70,7 +70,7 @@ class Cart
     {
         Assert::assertCount(
             $count,
-            $this->getContent(),
+            $this->items(),
             "Failed asserting that cart has [{$count}] items."
         );
     }
@@ -79,17 +79,17 @@ class Cart
     {
         Assert::assertEqualsWithDelta(
             $quantity,
-            (float) $this->getTotalQuantity(),
+            (float) $this->quantity(),
             0.0001,
             "Failed asserting that cart total quantity is [{$quantity}]."
         );
     }
 
-    public function assertSubTotal(int $amount): void
+    public function assertSubtotal(int $amount): void
     {
         Assert::assertSame(
             $amount,
-            $this->getSubTotal(),
+            $this->subtotal(),
             "Failed asserting that cart subtotal is [{$amount}]."
         );
     }
@@ -98,7 +98,7 @@ class Cart
     {
         Assert::assertSame(
             $amount,
-            $this->getTotal(),
+            $this->total(),
             "Failed asserting that cart total is [{$amount}]."
         );
     }
@@ -106,7 +106,7 @@ class Cart
     public function assertConditionApplied(string $conditionName): void
     {
         Assert::assertNotNull(
-            $this->getCondition($conditionName),
+            $this->findCondition($conditionName),
             "Failed asserting that condition [{$conditionName}] is applied to the cart."
         );
     }
@@ -144,12 +144,12 @@ class Cart
 
     public function get(int|string $itemId): ?CartItem
     {
-        return $this->getContent()->get($itemId);
+        return $this->items()->get($itemId);
     }
 
-    public function has($itemId): bool
+    public function has(int|string $itemId): bool
     {
-        return $this->getContent()->has($itemId);
+        return $this->items()->has($itemId);
     }
 
     /**
@@ -168,7 +168,7 @@ class Cart
         mixed $price = null,
         mixed $quantity = null,
         array $attributes = [],
-        array|CartCondition $conditions = [],
+        array|Condition $conditions = [],
         ?string $associatedModel = null
     ): self {
         if (is_array($id)) {
@@ -252,7 +252,7 @@ class Cart
 
         $item = $item->with($changes);
 
-        $cart = $this->getContent();
+        $cart = $this->items();
         $cart->put($id, $item);
         $this->save($cart);
         $this->fireEvent('Updated', 'item', $item);
@@ -260,7 +260,7 @@ class Cart
         return true;
     }
 
-    public function addItemCondition(int|string $itemId, CartCondition $condition): self
+    public function addItemCondition(int|string $itemId, Condition $condition): self
     {
         if ($item = $this->get($itemId)) {
             $this->update($itemId, ['conditions' => [...$item->conditions, $condition]]);
@@ -269,9 +269,9 @@ class Cart
         return $this;
     }
 
-    public function remove($id): bool
+    public function remove(int|string $id): bool
     {
-        $cart = $this->getContent();
+        $cart = $this->items();
 
         if ($this->fireEvent('Removing', 'item', $id) === false) {
             return false;
@@ -308,29 +308,30 @@ class Cart
         return true;
     }
 
-    public function condition(array|CartCondition $condition): self
+    /**
+     * Adds a condition to the cart, replacing one with the same name. Without an order, it goes last.
+     *
+     * @param  Condition|list<Condition>  $condition
+     */
+    public function condition(array|Condition $condition): self
     {
         if (is_array($condition)) {
-            foreach ($condition as $c) {
+            foreach ($this->toConditions($condition) as $c) {
                 $this->condition($c);
             }
 
             return $this;
         }
 
-        $conditions = $this->getConditions();
+        $conditions = $this->conditions();
 
-        if ($condition->getOrder() === 0) {
-            $last = $conditions->last();
-            $condition->setOrder(! is_null($last) ? $last->getOrder() + 1 : 1);
+        if ($condition->order === 0) {
+            $condition = $condition->order(($conditions->max(fn (Condition $c) => $c->order) ?? 0) + 1);
         }
 
-        $conditions->put($condition->getName(), $condition);
+        $conditions->put($condition->name, $condition);
 
-        $conditions = $conditions->reject(fn ($c) => empty($c))
-            ->sortBy(fn ($c) => $c->getOrder());
-
-        $this->saveConditions($conditions);
+        $this->saveConditions($conditions->sortBy(fn (Condition $c) => $c->order));
 
         return $this;
     }
@@ -350,44 +351,46 @@ class Cart
         return $this->condition($shippingRate->toCondition());
     }
 
-    public function getConditions(bool $array = false, bool $active = false): CartConditionCollection|array
+    /**
+     * @return ConditionCollection<string, Condition>
+     */
+    public function conditions(): ConditionCollection
     {
-        $conditions = new CartConditionCollection($this->driver->getConditions());
-
-        $conditions = $conditions->reject(fn ($c) => empty($c))
-            ->transform(fn ($c) => $c instanceof CartCondition ? $c : new CartCondition($c));
-
-        if ($active) {
-            $applied = $this->calculate()['conditionValues'];
-
-            return $conditions->filter(fn (CartCondition $c) => array_key_exists($c->getName(), $applied));
-        }
-
-        return $array
-            ? $conditions->map(fn (CartCondition $c) => $c->toArray())->toArray()
-            : $conditions;
+        return (new ConditionCollection($this->driver->getConditions()))
+            ->filter(fn ($condition) => is_array($condition))
+            ->map(fn (array $condition) => Condition::fromArray($condition));
     }
 
-    public function getCondition($conditionName): ?CartCondition
+    /**
+     * The conditions the totals used: those whose minimum and maximum the cart meets.
+     *
+     * @return ConditionCollection<string, Condition>
+     */
+    public function activeConditions(): ConditionCollection
     {
-        return $this->getConditions()->get($conditionName);
+        $applied = $this->calculate()['conditionValues'];
+
+        return $this->conditions()->filter(fn (Condition $c) => array_key_exists($c->name, $applied));
     }
 
-    public function getConditionsByType(string $type): CartConditionCollection
+    public function findCondition(string $name): ?Condition
     {
-        return $this->getConditions()->filter(fn (CartCondition $c) => $c->getType() === $type);
+        return $this->conditions()->get($name);
     }
 
-    public function removeConditionsByType(string $type): void
+    public function conditionsOfType(string $type): ConditionCollection
     {
-        $this->getConditionsByType($type)->each(fn ($c) => $this->removeCartCondition($c->getName()));
+        return $this->conditions()->filter(fn (Condition $c) => $c->type === $type);
     }
 
-    public function removeCartCondition($conditionName): void
+    public function removeConditionsOfType(string $type): void
     {
-        $conditions = $this->getConditions();
-        $conditions->pull($conditionName);
-        $this->saveConditions($conditions);
+        $this->conditionsOfType($type)->each(fn ($c) => $this->removeCondition($c->name));
+    }
+
+    public function removeCondition(string $name): void
+    {
+        $this->saveConditions($this->conditions()->forget($name));
     }
 
     public function removeItemCondition(int|string $itemId, string $conditionName): bool
@@ -397,7 +400,7 @@ class Cart
         }
 
         return $this->update($itemId, [
-            'conditions' => array_filter($item->conditions, fn (CartCondition $c) => $c->getName() !== $conditionName),
+            'conditions' => array_filter($item->conditions, fn (Condition $c) => $c->name !== $conditionName),
         ]);
     }
 
@@ -406,28 +409,28 @@ class Cart
         return $this->update($itemId, ['conditions' => []]);
     }
 
-    public function clearCartConditions(): void
+    public function clearConditions(): void
     {
         $this->driver->putConditions([]);
     }
 
     public function clearAllConditions(): void
     {
-        $this->getContent()->each(fn (CartItem $item) => $this->clearItemConditions($item->id));
-        $this->clearCartConditions();
+        $this->items()->each(fn (CartItem $item) => $this->clearItemConditions($item->id));
+        $this->clearConditions();
     }
 
-    public function getSubTotalWithoutConditions(): int
+    public function subtotalWithoutConditions(): int
     {
-        return $this->getContent()->sum(fn (CartItem $item) => $item->getPriceSum());
+        return $this->items()->sum(fn (CartItem $item) => $item->subtotal());
     }
 
-    public function getSubTotal(): int
+    public function subtotal(): int
     {
         return $this->calculate()['subtotal'];
     }
 
-    public function getTotal(): int
+    public function total(): int
     {
         return $this->calculate()['total'];
     }
@@ -435,7 +438,7 @@ class Cart
     /**
      * The amount the condition added to or removed from the cart, or 0 when it did not apply.
      */
-    public function getCalculatedValueForCondition(string $conditionName): int
+    public function conditionValue(string $conditionName): int
     {
         return $this->calculate()['conditionValues'][$conditionName] ?? 0;
     }
@@ -449,38 +452,35 @@ class Cart
     {
         $conditionValues = [];
 
-        $lineTotals = $this->getContent()->sum(fn (CartItem $item) => $item->getPriceSumWithConditions());
+        $lineTotals = $this->items()->sum(fn (CartItem $item) => $item->total());
 
-        $apply = function (string $target, int $amount) use (&$conditionValues): int {
-            $conditions = $this->getConditions()
-                ->filter(fn (CartCondition $c) => $c->getTarget() === $target)
-                ->filter(fn (CartCondition $c) => $c->getMinimum() === null || $c->getMinimum() <= $amount)
-                ->filter(fn (CartCondition $c) => $c->getMaximum() === null || $c->getMaximum() >= $amount)
-                ->sortBy(fn (CartCondition $c) => $c->getOrder());
+        $apply = function (ConditionTarget $target, int $amount) use (&$conditionValues): int {
+            $conditions = $this->conditions()
+                ->filter(fn (Condition $c) => $c->target === $target && $c->appliesToAmount($amount));
 
             foreach ($conditions as $condition) {
-                $amount = $condition->applyCondition($amount);
-                $conditionValues[$condition->getName()] = $condition->getCalculatedValue();
+                $conditionValues[$condition->name] = $condition->amountFor($amount);
+                $amount = $condition->apply($amount);
             }
 
             return $amount;
         };
 
-        $subTotal = $apply('subtotal', $lineTotals);
-        $total = $apply('total', $subTotal);
+        $subTotal = $apply(ConditionTarget::Subtotal, $lineTotals);
+        $total = $apply(ConditionTarget::Total, $subTotal);
 
         return ['subtotal' => $subTotal, 'total' => $total, 'conditionValues' => $conditionValues];
     }
 
-    public function getTotalQuantity(): int|float
+    public function quantity(): int|float
     {
-        return $this->getContent()->sum(fn (CartItem $item) => $item->quantity);
+        return $this->items()->sum(fn (CartItem $item) => $item->quantity);
     }
 
     /**
      * @return CartCollection<int|string, CartItem>
      */
-    public function getContent(): CartCollection
+    public function items(): CartCollection
     {
         return (new CartCollection($this->driver->getItems()))
             ->map(fn ($item) => CartItem::fromStorage($item))
@@ -489,7 +489,7 @@ class Cart
 
     public function isEmpty(): bool
     {
-        return $this->getContent()->isEmpty();
+        return $this->items()->isEmpty();
     }
 
     /**
@@ -563,26 +563,17 @@ class Cart
     }
 
     /**
-     * @return list<CartCondition>
-     *
-     * @throws InvalidConditionException
+     * @return list<Condition>
      */
     private function toConditions(mixed $conditions): array
     {
-        if ($conditions instanceof CartCondition) {
-            return [$conditions];
+        $conditions = $conditions instanceof Condition ? [$conditions] : $conditions;
+
+        if (! is_array($conditions) || array_any($conditions, fn ($c) => ! $c instanceof Condition)) {
+            throw new InvalidConditionException('Conditions must be Condition objects.');
         }
 
-        if (! is_array($conditions) || $conditions === []) {
-            return [];
-        }
-
-        $isList = is_array(reset($conditions)) || reset($conditions) instanceof CartCondition;
-
-        return array_values(array_map(
-            fn ($condition) => $condition instanceof CartCondition ? $condition : new CartCondition($condition),
-            $isList ? $conditions : [$conditions],
-        ));
+        return array_values($conditions);
     }
 
     protected function addItem(CartItem $item): bool
@@ -591,7 +582,7 @@ class Cart
             return false;
         }
 
-        $cart = $this->getContent();
+        $cart = $this->items();
         $cart->put($item->id, $item);
         $this->save($cart);
         $this->fireEvent('Added', 'item', $item);
@@ -604,7 +595,7 @@ class Cart
         $this->driver->putItems($this->serializeItems($cart));
     }
 
-    protected function saveConditions(CartConditionCollection $conditions): void
+    protected function saveConditions(ConditionCollection $conditions): void
     {
         $this->driver->putConditions($this->serializeConditions($conditions));
     }
@@ -614,9 +605,9 @@ class Cart
         return $cart->map(fn (CartItem $item) => $item->toArray())->all();
     }
 
-    private function serializeConditions(CartConditionCollection $conditions): array
+    private function serializeConditions(ConditionCollection $conditions): array
     {
-        return $conditions->map(fn (CartCondition $c) => $c->toArray())->all();
+        return $conditions->map(fn (Condition $c) => $c->toArray())->all();
     }
 
     protected function fireEvent(string $name, ?string $type = null, mixed $data = null): mixed

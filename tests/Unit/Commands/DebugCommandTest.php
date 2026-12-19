@@ -1,8 +1,8 @@
 <?php
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
 use Wearepixel\Cart\Commands\DebugCommand;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\NullDriver;
 
 function makeDebugCart(): Cart
@@ -62,9 +62,7 @@ describe('DebugCommand::debugData()', function () {
 
     test('returns condition names', function () {
         $cart = makeDebugCart();
-        $cart->condition(new CartCondition([
-            'name' => 'GST', 'type' => 'tax', 'value' => '10%', 'target' => 'subtotal',
-        ]));
+        $cart->condition(Condition::percentage('GST', 10)->type('tax'));
         $data = DebugCommand::debugData($cart);
         expect($data['conditions'])->toContain('GST');
     });

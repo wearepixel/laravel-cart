@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Exceptions\InvalidCouponException;
 
@@ -29,14 +29,14 @@ class NeverValidCoupon extends Coupon
 }
 
 describe('Coupon', function () {
-    test('converts to a CartCondition', function () {
+    test('converts to a Condition', function () {
         $condition = (new AlwaysValidCoupon)->toCondition();
 
-        expect($condition)->toBeInstanceOf(CartCondition::class);
-        expect($condition->getName())->toBe('SAVE10');
-        expect($condition->getValue())->toBe('-10%');
-        expect($condition->getType())->toBe('coupon');
-        expect($condition->getTarget())->toBe('subtotal');
+        expect($condition)->toBeInstanceOf(Condition::class);
+        expect($condition->name)->toBe('SAVE10');
+        expect($condition->value)->toBe('-10%');
+        expect($condition->type)->toBe('coupon');
+        expect($condition->target->value)->toBe('subtotal');
     });
 
     test('respects custom target', function () {
@@ -52,7 +52,7 @@ describe('Coupon', function () {
             }
         };
 
-        expect($coupon->toCondition()->getTarget())->toBe('total');
+        expect($coupon->toCondition()->target->value)->toBe('total');
     });
 
     test('includes minimum in condition when set', function () {
@@ -68,7 +68,7 @@ describe('Coupon', function () {
             }
         };
 
-        expect($coupon->toCondition()->getMinimum())->toBe(10000);
+        expect($coupon->toCondition()->minimum)->toBe(10000);
     });
 
     test('isValid() returning false causes toCondition() to throw', function () {
