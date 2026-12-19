@@ -8,7 +8,7 @@ use Wearepixel\Cart\Tests\Helpers\SessionMock;
 
 beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     $this->cart = new Cart(
         new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'),
@@ -78,7 +78,7 @@ describe('cart', function () {
         ]);
 
         $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-        $events->shouldReceive('dispatch');
+        $events->shouldReceive('dispatch', 'until');
 
         $cart = new Cart(new SessionDriver($session, 'SAMPLESESSIONKEY'), $events, 'shopping');
 

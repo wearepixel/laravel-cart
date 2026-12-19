@@ -7,7 +7,7 @@ use Wearepixel\Cart\Tests\Helpers\MockCartModel;
 
 beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     $this->cart = new Cart(
         new DatabaseDriver(
@@ -105,7 +105,7 @@ describe('database cart', function () {
 
         // Create a fresh cart instance pointing at the same DB row
         $events2 = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-        $events2->shouldReceive('dispatch');
+        $events2->shouldReceive('dispatch', 'until');
 
         $cart2 = new Cart(
             new DatabaseDriver(

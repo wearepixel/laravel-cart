@@ -10,6 +10,14 @@ use PHPUnit\Framework\Assert;
 use Wearepixel\Cart\Coupons\Coupon;
 use Wearepixel\Cart\Drivers\Contracts\CartDriver;
 use Wearepixel\Cart\Drivers\NullDriver;
+use Wearepixel\Cart\Events\CartCleared;
+use Wearepixel\Cart\Events\CartClearing;
+use Wearepixel\Cart\Events\ItemAdded;
+use Wearepixel\Cart\Events\ItemAdding;
+use Wearepixel\Cart\Events\ItemRemoved;
+use Wearepixel\Cart\Events\ItemRemoving;
+use Wearepixel\Cart\Events\ItemUpdated;
+use Wearepixel\Cart\Events\ItemUpdating;
 use Wearepixel\Cart\Exceptions\InvalidConditionException;
 use Wearepixel\Cart\Exceptions\InvalidItemException;
 use Wearepixel\Cart\Exceptions\UnknownModelException;
@@ -34,8 +42,6 @@ class Cart
         $this->events = $events;
         $this->instanceName = $instanceName;
         $this->currentItemId = null;
-
-        $this->fireEvent('Created');
     }
 
     public static function extend(string $name, Closure $resolver): void
@@ -232,7 +238,7 @@ class Cart
             return false;
         }
 
-        if ($this->fireEvent('Updating', 'item', $data) === false) {
+        if (! $this->allows(new ItemUpdating($this, $item, $data))) {
             return false;
         }
 
@@ -250,12 +256,12 @@ class Cart
             };
         }
 
-        $item = $item->with($changes);
+        $updated = $item->with($changes);
 
         $cart = $this->items();
-        $cart->put($id, $item);
+        $cart->put($id, $updated);
         $this->save($cart);
-        $this->fireEvent('Updated', 'item', $item);
+        $this->events->dispatch(new ItemUpdated($this, $updated, $item));
 
         return true;
     }
@@ -273,37 +279,41 @@ class Cart
     {
         $cart = $this->items();
 
-        if ($this->fireEvent('Removing', 'item', $id) === false) {
+        if (! $item = $cart->get($id)) {
+            return false;
+        }
+
+        if (! $this->allows(new ItemRemoving($this, $item))) {
             return false;
         }
 
         $cart->forget($id);
         $this->save($cart);
-        $this->fireEvent('Removed', 'item', $id);
+        $this->events->dispatch(new ItemRemoved($this, $item));
 
         return true;
     }
 
     public function clear(): bool
     {
-        if ($this->fireEvent('Clearing') === false) {
+        if (! $this->allows(new CartClearing($this))) {
             return false;
         }
 
         $this->driver->flush();
-        $this->fireEvent('Cleared');
+        $this->events->dispatch(new CartCleared($this));
 
         return true;
     }
 
     public function clearItems(): bool
     {
-        if ($this->fireEvent('Clearing') === false) {
+        if (! $this->allows(new CartClearing($this))) {
             return false;
         }
 
         $this->driver->clearItems();
-        $this->fireEvent('Cleared');
+        $this->events->dispatch(new CartCleared($this));
 
         return true;
     }
@@ -580,14 +590,14 @@ class Cart
 
     protected function addItem(CartItem $item): bool
     {
-        if ($this->fireEvent('Adding', 'item', $item) === false) {
+        if (! $this->allows(new ItemAdding($this, $item))) {
             return false;
         }
 
         $cart = $this->items();
         $cart->put($item->id, $item);
         $this->save($cart);
-        $this->fireEvent('Added', 'item', $item);
+        $this->events->dispatch(new ItemAdded($this, $item));
 
         return true;
     }
@@ -625,18 +635,11 @@ class Cart
         return $conditions->map(fn (Condition $c) => $c->toArray())->all();
     }
 
-    protected function fireEvent(string $name, ?string $type = null, mixed $data = null): mixed
+    /**
+     * A listener stops the change by returning false.
+     */
+    private function allows(object $event): bool
     {
-        $eventData = [
-            'session_key' => $this->driver->getSessionKey(),
-            'session_driver' => $this->driver->getDriverName(),
-            'session_model' => $this->driver->getSessionModel(),
-        ];
-
-        if ($type) {
-            $eventData[$type] = $data;
-        }
-
-        return $this->events->dispatch('LaravelCart.'.$name, [$eventData, $this], true);
+        return $this->events->until($event) !== false;
     }
 }

@@ -28,6 +28,9 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - **Breaking:** the facade class is `Facades\Cart`, renamed from `Facades\CartFacade`. The `Cart` alias is unchanged
 - **Breaking:** `Cart::condition()`, `Cart::add()` and `Cart::update()` only accept `Condition` objects, and a condition target other than `subtotal` or `total` is rejected
 
+- **Breaking:** the `LaravelCart.*` string events are classes in `Wearepixel\Cart\Events`, such as `ItemAdded` and `CartCleared`, carrying the cart and the `CartItem`. The remove events carry the item, not its id
+- **Breaking:** `Cart::remove()` returns `false` for an id that is not in the cart
+
 ### Added
 
 - `ConditionTarget` enum
@@ -38,6 +41,7 @@ Version 4.0, in development on the `4.x` branch. See [UPGRADE.md](UPGRADE.md).
 - **Breaking:** the `Validators` classes
 - **Breaking:** the `format_numbers`, `decimals` and `round_mode` config keys and the `$formatted` argument of the amount methods
 - **Breaking:** `Cart::setConfig()` and the config argument of the `Cart` constructor
+- **Breaking:** the `LaravelCart.Created` event
 
 ### Fixed
 

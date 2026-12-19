@@ -10,7 +10,7 @@ use Wearepixel\Cart\Tests\Helpers\SessionMock;
 function makeFakeableCart(): Cart
 {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     return new Cart(
         new SessionDriver(new SessionMock, 'TESTKEY'),

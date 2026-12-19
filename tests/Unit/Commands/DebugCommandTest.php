@@ -8,7 +8,7 @@ use Wearepixel\Cart\Drivers\NullDriver;
 function makeDebugCart(): Cart
 {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     return new Cart(
         new NullDriver('debug-session'),

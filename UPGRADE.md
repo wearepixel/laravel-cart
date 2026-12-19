@@ -69,7 +69,6 @@ What to change:
 - **`Cart::update()` only takes item fields:** `name`, `price`, `quantity`, `attributes`, `conditions` and `associatedModel`. Any other key throws `InvalidItemException`. Extra data belongs in `attributes`.
 - **`$item->conditions` is always a list.** A single condition is wrapped in one.
 - **`Cart::removeInvalidItems()` is removed.** Stored data that is not a valid item is left out when the cart loads.
-- **Events.** The `LaravelCart.Adding` and `LaravelCart.Added` listeners receive the `CartItem` where they received an array.
 - **`ItemCollection` is removed.** Type hints become `CartItem`.
 
 ### Conditions are built with named constructors
@@ -166,6 +165,49 @@ The `get` prefixes are gone. Search and replace covers each of these.
 The facade class is `Wearepixel\Cart\Facades\Cart`, renamed from `CartFacade`. The `Cart` alias is unchanged, so `use Cart;` keeps working; change any `use Wearepixel\Cart\Facades\CartFacade;`.
 
 `Cart::getDriver()`, `getSessionKey()`, `setSessionKey()` and `getInstanceName()` keep their names for now.
+
+### Events are classes
+
+The `LaravelCart.*` string events are replaced by classes in `Wearepixel\Cart\Events`. Each carries the cart, and the item events carry the `CartItem`.
+
+**Before:**
+
+```php
+Event::listen('LaravelCart.Added', function (array $eventData, Cart $cart) {
+    $price = $eventData['item']['price'];
+    $key = $eventData['session_key'];
+});
+```
+
+**After:**
+
+```php
+use Wearepixel\Cart\Events\ItemAdded;
+
+Event::listen(function (ItemAdded $event) {
+    $price = $event->item->price;
+    $key = $event->cart->getSessionKey();
+});
+```
+
+| 3.x | 4.0 | Carries |
+|---|---|---|
+| `LaravelCart.Adding` | `ItemAdding` | `cart`, `item` |
+| `LaravelCart.Added` | `ItemAdded` | `cart`, `item` |
+| `LaravelCart.Updating` | `ItemUpdating` | `cart`, `item` (before the update), `changes` |
+| `LaravelCart.Updated` | `ItemUpdated` | `cart`, `item`, `original` |
+| `LaravelCart.Removing` | `ItemRemoving` | `cart`, `item` |
+| `LaravelCart.Removed` | `ItemRemoved` | `cart`, `item` |
+| `LaravelCart.Clearing` | `CartClearing` | `cart` |
+| `LaravelCart.Cleared` | `CartCleared` | `cart` |
+| `LaravelCart.Created` | removed | |
+
+What to change:
+
+- **Listeners.** Type-hint the event class. A listener for `ItemAdding`, `ItemUpdating`, `ItemRemoving` or `CartClearing` still stops the change by returning `false`.
+- **`session_key`, `session_driver` and `session_model`** are no longer passed. Read them from `$event->cart`.
+- **The remove events carry the item,** where they carried its id. `Cart::remove()` returns `false` and dispatches nothing for an id that is not in the cart.
+- **`LaravelCart.Created` is removed.** It was dispatched every time the cart was resolved, not when a visitor started one.
 
 ### Rounding
 

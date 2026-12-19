@@ -58,7 +58,7 @@ test('a minimum or maximum that is not an integer is rejected', function (string
 
 test('each condition is rounded as it is applied, so the parts add up to the total', function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     $cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
 
@@ -76,7 +76,7 @@ test('each condition is rounded as it is applied, so the parts add up to the tot
 
 test('amounts are integers', function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     $cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
 
@@ -94,7 +94,7 @@ test('amounts are integers', function () {
 
 test('a calculated condition value is the amount the condition changed the cart by', function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     $cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
 

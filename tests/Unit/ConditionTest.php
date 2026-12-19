@@ -129,7 +129,7 @@ test('a minimum and maximum decide whether a condition applies to an amount', fu
 describe('on a cart', function () {
     beforeEach(function () {
         $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-        $events->shouldReceive('dispatch');
+        $events->shouldReceive('dispatch', 'until');
 
         $this->cart = new Cart(new SessionDriver(new SessionMock, 'SAMPLESESSIONKEY'), $events, 'shopping');
         $this->cart->add(1, 'Sample Item', 10000, 1);

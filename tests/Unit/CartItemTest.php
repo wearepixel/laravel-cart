@@ -11,7 +11,7 @@ use Wearepixel\Cart\Tests\Helpers\SessionMock;
 
 beforeEach(function () {
     $events = Mockery::mock('Illuminate\Contracts\Events\Dispatcher');
-    $events->shouldReceive('dispatch');
+    $events->shouldReceive('dispatch', 'until');
 
     $this->session = new SessionMock;
     $this->cart = new Cart(new SessionDriver($this->session, 'SAMPLESESSIONKEY'), $events, 'shopping');
