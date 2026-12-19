@@ -61,7 +61,7 @@ class {$className} extends ShippingRate
 {
     protected string \$name = 'Standard Shipping';
 
-    protected string \$value = '+10';
+    protected string \$value = '+1000';
 
     protected string \$target = 'total';
 

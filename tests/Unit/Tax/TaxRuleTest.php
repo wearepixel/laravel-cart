@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Wearepixel\Cart\CartCondition;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Exceptions\InvalidTaxRuleException;
 use Wearepixel\Cart\Tax\TaxRule;
 
@@ -29,14 +29,14 @@ class NotApplicableTax extends TaxRule
 }
 
 describe('TaxRule', function () {
-    test('converts to a CartCondition', function () {
+    test('converts to a Condition', function () {
         $condition = (new AuGst)->toCondition();
 
-        expect($condition)->toBeInstanceOf(CartCondition::class);
-        expect($condition->getName())->toBe('GST');
-        expect($condition->getValue())->toBe('10%');
-        expect($condition->getType())->toBe('tax');
-        expect($condition->getTarget())->toBe('subtotal');
+        expect($condition)->toBeInstanceOf(Condition::class);
+        expect($condition->name)->toBe('GST');
+        expect($condition->value)->toBe('10%');
+        expect($condition->type)->toBe('tax');
+        expect($condition->target->value)->toBe('subtotal');
     });
 
     test('isApplicable() returning false causes toCondition() to throw', function () {
@@ -57,7 +57,7 @@ describe('TaxRule', function () {
             }
         };
 
-        expect($tax->toCondition()->getTarget())->toBe('total');
+        expect($tax->toCondition()->target->value)->toBe('total');
     });
 
     test('supports minimum threshold', function () {
@@ -65,7 +65,7 @@ describe('TaxRule', function () {
         {
             protected string $name = 'Luxury Tax';
             protected string $value = '15%';
-            protected ?float $minimum = 500.0;
+            protected ?int $minimum = 50000;
 
             public function isApplicable(): bool
             {
@@ -73,6 +73,6 @@ describe('TaxRule', function () {
             }
         };
 
-        expect($tax->toCondition()->getMinimum())->toBe(500.0);
+        expect($tax->toCondition()->minimum)->toBe(50000);
     });
 });

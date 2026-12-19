@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Wearepixel\Cart\Shipping;
 
-use Wearepixel\Cart\CartCondition;
-use Wearepixel\Cart\Contracts\CartConditionable;
+use Wearepixel\Cart\Condition;
+use Wearepixel\Cart\Contracts\Conditionable;
 use Wearepixel\Cart\Exceptions\InvalidShippingRateException;
 
-abstract class ShippingRate implements CartConditionable
+abstract class ShippingRate implements Conditionable
 {
     protected string $name;
 
@@ -16,13 +16,13 @@ abstract class ShippingRate implements CartConditionable
 
     protected string $target = 'total';
 
-    protected ?float $minimum = null;
+    protected ?int $minimum = null;
 
-    protected ?float $maximum = null;
+    protected ?int $maximum = null;
 
     abstract public function isApplicable(): bool;
 
-    public function toCondition(): CartCondition
+    public function toCondition(): Condition
     {
         if (! $this->isApplicable()) {
             throw new InvalidShippingRateException("Shipping rate [{$this->name}] is not applicable.");
@@ -43,6 +43,6 @@ abstract class ShippingRate implements CartConditionable
             $data['maximum'] = $this->maximum;
         }
 
-        return new CartCondition($data);
+        return Condition::fromArray($data);
     }
 }

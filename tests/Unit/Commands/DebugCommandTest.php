@@ -1,8 +1,8 @@
 <?php
 
 use Wearepixel\Cart\Cart;
-use Wearepixel\Cart\CartCondition;
 use Wearepixel\Cart\Commands\DebugCommand;
+use Wearepixel\Cart\Condition;
 use Wearepixel\Cart\Drivers\NullDriver;
 
 function makeDebugCart(): Cart
@@ -13,8 +13,7 @@ function makeDebugCart(): Cart
     return new Cart(
         new NullDriver('debug-session'),
         $events,
-        'cart',
-        require __DIR__.'/../../Helpers/ConfigMock.php',
+        'cart'
     );
 }
 
@@ -29,30 +28,30 @@ describe('DebugCommand::debugData()', function () {
 
     test('returns item count', function () {
         $cart = makeDebugCart();
-        $cart->add(1, 'Widget', 10.00, 1);
+        $cart->add(1, 'Widget', 1000, 1);
         $data = DebugCommand::debugData($cart);
         expect($data['item_count'])->toBe(1);
     });
 
     test('returns total quantity', function () {
         $cart = makeDebugCart();
-        $cart->add(1, 'Widget', 10.00, 3);
+        $cart->add(1, 'Widget', 1000, 3);
         $data = DebugCommand::debugData($cart);
         expect($data['total_quantity'])->toBe(3);
     });
 
     test('returns subtotal', function () {
         $cart = makeDebugCart();
-        $cart->add(1, 'Widget', 25.00, 2);
+        $cart->add(1, 'Widget', 2500, 2);
         $data = DebugCommand::debugData($cart);
-        expect($data['subtotal'])->toBe(50.00);
+        expect($data['subtotal'])->toBe(5000);
     });
 
     test('returns total', function () {
         $cart = makeDebugCart();
-        $cart->add(1, 'Widget', 25.00, 2);
+        $cart->add(1, 'Widget', 2500, 2);
         $data = DebugCommand::debugData($cart);
-        expect($data['total'])->toBe(50.00);
+        expect($data['total'])->toBe(5000);
     });
 
     test('returns empty items array when cart is empty', function () {
@@ -63,9 +62,7 @@ describe('DebugCommand::debugData()', function () {
 
     test('returns condition names', function () {
         $cart = makeDebugCart();
-        $cart->condition(new CartCondition([
-            'name' => 'GST', 'type' => 'tax', 'value' => '10%', 'target' => 'subtotal',
-        ]));
+        $cart->condition(Condition::percentage('GST', 10)->type('tax'));
         $data = DebugCommand::debugData($cart);
         expect($data['conditions'])->toContain('GST');
     });
