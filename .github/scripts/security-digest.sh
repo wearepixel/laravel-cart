@@ -28,7 +28,7 @@ add_item() { # key severity text action since
 
 prs_failed=false
 if ! prs=$(gh pr list --repo "$REPO" --author app/dependabot --state open --limit 100 \
-  --json number,url,title,createdAt,reviewDecision,mergeable,statusCheckRollup); then
+  --json number,url,title,body,createdAt,reviewDecision,mergeable,statusCheckRollup); then
   prs_failed=true
   prs='[]'
   add_item "prs" high "Could not list open Dependabot PRs" "check the run log" "$(jq -r --arg t "$today" '.prs // $t' <<< "$state")"
@@ -68,8 +68,10 @@ for ecosystem in composer npm; do
   while read -r finding; do
     [ -z "$finding" ] && continue
     package=$(jq -r .package <<< "$finding")
-    # Dependabot titles read "bump <package> from <old> to <new>".
-    covering=$(jq -r --arg p "$package" '[.[] | select(.title | contains("bump \($p) from"))][0].number // empty' <<< "$prs")
+    # A single-package title reads "bump <package> from"; a grouped PR lists
+    # each package in its body as "Updates `<package>` from".
+    covering=$(jq -r --arg p "$package" '[.[] | select((.title | contains("bump \($p) from"))
+      or ((.body // "") | contains("Updates `\($p)` from")))][0].number // empty' <<< "$prs")
     if [ -n "$covering" ] && jq -e --argjson n "$covering" 'any(.[]; .number == $n)' <<< "$security_prs" > /dev/null; then
       continue
     fi
