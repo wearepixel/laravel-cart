@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the daily security digest and posts it to Slack when it is worth
-# reading: any critical or high item, a new medium item, a medium item open
-# more than ESCALATE_DAYS, or the Monday reminder. Writes the items it saw to
+# Builds the daily digest and posts it to Slack when it is worth reading: any
+# critical or high item, a new medium item, a medium item open more than
+# ESCALATE_DAYS, or the Monday reminder. Writes the security items it saw to
 # STATE_FILE so tomorrow's run knows what is new and how long each has been open.
+#
+# Major Dependabot updates are listed too, but never cause a post on their own:
+# they ride along with a security post or the Monday reminder. Public repos
+# leave them out, as pixel-workflows lists every open-source package's majors
+# in one Monday message to #opensource.
 #
 # Env: REPO, REF, RUN_URL, FINDINGS_DIR (audit-composer.json, audit-npm.json),
 # COMPOSER_OUTCOME, NPM_OUTCOME, STATE_FILE, SEVERITY_SCRIPT, SLACK_WEBHOOK_URL,
@@ -16,6 +21,8 @@ MAX_LINES=15
 
 today=${TODAY:-$(TZ=Australia/Brisbane date +%F)}
 weekday=${WEEKDAY:-$(TZ=Australia/Brisbane date +%u)}
+
+scripts_dir=$(dirname "$SEVERITY_SCRIPT")
 
 state=$(cat "$STATE_FILE" 2> /dev/null || true)
 jq -e 'type == "object"' <<< "$state" > /dev/null 2>&1 || state='{}'
@@ -35,6 +42,7 @@ if ! prs=$(gh pr list --repo "$REPO" --author app/dependabot --state open --limi
 fi
 
 security_prs='[]'
+covering_prs='[]'
 while read -r pr; do
   [ -z "$pr" ] && continue
   number=$(jq -r .number <<< "$pr")
@@ -42,15 +50,7 @@ while read -r pr; do
   case "$severity" in none | low) continue ;; esac
   security_prs=$(jq -c --argjson pr "$pr" '. + [$pr]' <<< "$security_prs")
 
-  action=$(jq -r '
-    [.statusCheckRollup[]? | (.conclusion // .state // "") | ascii_upcase] as $checks
-    | [.statusCheckRollup[]? | select((.status // "COMPLETED") != "COMPLETED" or .state == "PENDING")] as $pending
-    | if .mergeable == "CONFLICTING" then "has conflicts"
-      elif any($checks[]; IN("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED")) then "checks failing"
-      elif ($pending | length) > 0 then "checks running"
-      elif .reviewDecision == "APPROVED" then "approved, ready to merge"
-      else "checks pass, needs 1 approval" end
-  ' <<< "$pr")
+  action=$(jq -r -f "$scripts_dir/dependabot-pr-action.jq" <<< "$pr")
   add_item "pr:$number" "$severity" "$(jq -r '"<\(.url)|#\(.number)> \(.title)"' <<< "$pr")" "$action" \
     "$(jq -r '.createdAt[:10]' <<< "$pr")"
 done < <(jq -c '.[]' <<< "$prs")
@@ -76,6 +76,7 @@ for ecosystem in composer npm; do
       continue
     fi
     if [ -n "$covering" ]; then
+      covering_prs=$(jq -c --argjson n "$covering" '. + [$n]' <<< "$covering_prs")
       action="merge Dependabot #$covering"
     else
       action="no Dependabot PR, update it manually"
@@ -86,6 +87,21 @@ for ecosystem in composer npm; do
       "$(jq -r --arg k "$key" --arg t "$today" '.[$k] // $t' <<< "$state")"
   done < <(jq -c '.[]' "$file")
 done
+
+majors='[]'
+if [ "$prs_failed" = false ] && [ "$(gh api "repos/$REPO" --jq .private 2> /dev/null || echo true)" != false ]; then
+  # A PR already listed as the fix for a security item is not repeated.
+  if ! majors=$(jq -c --argjson security "$security_prs" --argjson covering "$covering_prs" \
+    '[.[] | select(.number as $n | (($security | any(.number == $n)) or ($covering | index($n) != null)) | not)]' <<< "$prs" \
+    | bash "$scripts_dir/dependabot-major-updates.sh" "$REPO"); then
+    echo "::warning::Could not read major updates from the Dependabot PRs"
+    majors='[]'
+  fi
+fi
+majors=$(jq -c --arg today "$today" '
+  def day: strptime("%Y-%m-%d") | mktime;
+  map(.age = ((($today | day) - (.createdAt[:10] | day)) / 86400 | floor)) | sort_by(-.age)
+' <<< "$majors")
 
 items=$(jq -c --arg today "$today" --argjson state "$state" '
   def day: strptime("%Y-%m-%d") | mktime;
@@ -105,6 +121,17 @@ items=$(jq -c --arg today "$today" --argjson state "$state" '
 jq -c 'map({key: .key, value: .since}) | from_entries' <<< "$items" > "$STATE_FILE"
 
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+if [ "$(jq length <<< "$majors")" -gt 0 ]; then
+  {
+    echo "### Major updates to review"
+    echo
+    echo "| PR | Updates | Next action | Open |"
+    echo "| --- | --- | --- | --- |"
+    jq -r '.[] | "| [#\(.number)](\(.url)) | \(.majors | join(", ")) | \(.action) | \(if .age <= 0 then "new" else "\(.age) days" end) |"' <<< "$majors"
+    echo
+  } >> "$summary"
+fi
+
 if [ "$(jq length <<< "$items")" -gt 0 ]; then
   {
     echo "### Outstanding security items"
@@ -118,8 +145,8 @@ if [ "$(jq length <<< "$items")" -gt 0 ]; then
   } >> "$summary"
 fi
 
-reason=$(jq -r --argjson escalate "$ESCALATE_DAYS" --arg weekday "$weekday" '
-  if length == 0 then empty
+reason=$(jq -r --argjson escalate "$ESCALATE_DAYS" --arg weekday "$weekday" --argjson majors "$majors" '
+  if length == 0 and ($majors | length) == 0 then empty
   elif any(.[]; .rank >= 3) then "critical or high"
   elif any(.[]; .new) then "new"
   elif any(.[]; .age > $escalate) then "overdue"
@@ -128,8 +155,8 @@ reason=$(jq -r --argjson escalate "$ESCALATE_DAYS" --arg weekday "$weekday" '
 ' <<< "$items")
 
 if [ -z "$reason" ]; then
-  echo "Nothing to post today ($(jq length <<< "$items") outstanding, none new, urgent or overdue)"
-  [ "$(jq length <<< "$items")" -gt 0 ] && echo "Slack: not posted today, nothing new, critical, high or overdue." >> "$summary"
+  echo "Nothing to post today ($(jq length <<< "$items") security items, none new, urgent or overdue; $(jq length <<< "$majors") major updates wait for Monday)"
+  [ "$(jq length <<< "$items") $(jq length <<< "$majors")" != "0 0" ] && echo "Slack: not posted today, nothing new, critical, high or overdue." >> "$summary"
   exit 0
 fi
 
@@ -143,21 +170,40 @@ lines=$(jq -r --argjson max "$MAX_LINES" --argjson escalate "$ESCALATE_DAYS" '
   | join("\n")
 ' <<< "$items")
 
-heading=":rotating_light: *Security digest* for \`$REPO\` on \`$REF\`"
+# A separate Slack block, as one section is capped at 3000 characters.
+major_lines=$(jq -r --argjson max "$MAX_LINES" '
+  def age: if .age <= 0 then "new" elif .age == 1 then "open 1 day" else "open \(.age) days" end;
+  if length == 0 then empty else
+    (["*Major updates to review*"] + map("• <\(.url)|#\(.number)> \(.majors | join(", ")) - \(.action) - \(age)")) as $all
+    | if ($all | length) > $max then $all[:$max] + ["…and \(($all | length) - $max) more"] else $all end
+    | join("\n")
+  end
+' <<< "$majors")
+
+if [ "$(jq length <<< "$items")" -gt 0 ]; then
+  heading=":rotating_light: *Security digest* for \`$REPO\` on \`$REF\`"
+  button="View vulnerabilities"
+  url=$RUN_URL
+else
+  heading=":package: *Dependency updates* for \`$REPO\`"
+  button="View pull requests"
+  url="https://github.com/$REPO/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot"
+fi
 [ "$reason" = "weekly" ] && heading+=" - weekly reminder"
 
-payload=$(jq -n --arg heading "$heading" --arg lines "$lines" --arg url "$RUN_URL" '{
+payload=$(jq -n --arg heading "$heading" --arg lines "$lines" --arg major_lines "$major_lines" \
+  --arg url "$url" --arg button "$button" '{
   text: $heading,
   blocks: [
-    {type: "section", text: {type: "mrkdwn", text: $heading}},
-    {type: "section", text: {type: "mrkdwn", text: $lines}},
-    {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View vulnerabilities"}, url: $url}]}
+    {type: "section", text: {type: "mrkdwn", text: $heading}}
+  ] + ([$lines, $major_lines] | map(select(. != "") | {type: "section", text: {type: "mrkdwn", text: .}})) + [
+    {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: $button}, url: $url}]}
   ]
 }')
 
 if [ -n "${DRY_RUN:-}" ]; then
   echo "WOULD POST ($reason):"
-  jq -r '.blocks[0].text.text, .blocks[1].text.text' <<< "$payload"
+  jq -r '.blocks[] | .text.text // empty' <<< "$payload"
   exit 0
 fi
 
