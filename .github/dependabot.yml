@@ -27,10 +27,6 @@ updates:
       default-days: 3
       semver-major-days: 7
     open-pull-requests-limit: 10
-    # Includes indirect dependencies, so a patch to a framework's dependency
-    # (e.g. symfony/* under laravel/framework) arrives in the weekly group.
-    allow:
-      - dependency-type: "all"
     groups:
       php-minor-patch:
         applies-to: version-updates
