@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the daily digest and posts it to Slack when it is worth reading: any
-# critical or high item, a new medium item, a medium item open more than
-# ESCALATE_DAYS, or the Monday reminder. Writes the security items it saw to
+# Builds the daily digest and posts it to Slack only when it says something
+# new: a security item that was not open yesterday, listed on its own, or the
+# Monday reminder, which lists everything still open. An item open more than
+# ESCALATE_DAYS is marked in that list. Writes the security items it saw to
 # STATE_FILE so tomorrow's run knows what is new and how long each has been open.
 #
 # Major Dependabot updates are listed too, but never cause a post on their own:
@@ -69,9 +70,10 @@ for ecosystem in composer npm; do
     [ -z "$finding" ] && continue
     package=$(jq -r .package <<< "$finding")
     # A single-package title reads "bump <package> from"; a grouped PR lists
-    # each package in its body as "Updates `<package>` from".
+    # each package in its body's table as "| [<package>](" and, unless the body
+    # was cut at GitHub's length limit, as "Updates `<package>` from".
     covering=$(jq -r --arg p "$package" '[.[] | select((.title | contains("bump \($p) from"))
-      or ((.body // "") | contains("Updates `\($p)` from")))][0].number // empty' <<< "$prs")
+      or ((.body // "") | contains("Updates `\($p)` from") or contains("| [\($p)](")))][0].number // empty' <<< "$prs")
     if [ -n "$covering" ] && jq -e --argjson n "$covering" 'any(.[]; .number == $n)' <<< "$security_prs" > /dev/null; then
       continue
     fi
@@ -145,19 +147,24 @@ if [ "$(jq length <<< "$items")" -gt 0 ]; then
   } >> "$summary"
 fi
 
-reason=$(jq -r --argjson escalate "$ESCALATE_DAYS" --arg weekday "$weekday" --argjson majors "$majors" '
+reason=$(jq -r --arg weekday "$weekday" --argjson majors "$majors" '
   if length == 0 and ($majors | length) == 0 then empty
-  elif any(.[]; .rank >= 3) then "critical or high"
-  elif any(.[]; .new) then "new"
-  elif any(.[]; .age > $escalate) then "overdue"
   elif $weekday == "1" then "weekly"
+  elif any(.[]; .new) then "new"
   else empty end
 ' <<< "$items")
 
 if [ -z "$reason" ]; then
-  echo "Nothing to post today ($(jq length <<< "$items") security items, none new, urgent or overdue; $(jq length <<< "$majors") major updates wait for Monday)"
-  [ "$(jq length <<< "$items") $(jq length <<< "$majors")" != "0 0" ] && echo "Slack: not posted today, nothing new, critical, high or overdue." >> "$summary"
+  echo "Nothing to post today ($(jq length <<< "$items") security items, none new; $(jq length <<< "$majors") major updates; all wait for Monday)"
+  [ "$(jq length <<< "$items") $(jq length <<< "$majors")" != "0 0" ] && echo "Slack: not posted today, nothing new since yesterday." >> "$summary"
   exit 0
+fi
+
+# Between Mondays only what is new is listed; the rest is a count.
+if [ "$reason" = "new" ]; then
+  still_open=$(jq '[.[] | select(.new | not)] | length' <<< "$items")
+  items=$(jq -c '[.[] | select(.new)]' <<< "$items")
+  majors='[]'
 fi
 
 lines=$(jq -r --argjson max "$MAX_LINES" --argjson escalate "$ESCALATE_DAYS" '
@@ -169,6 +176,9 @@ lines=$(jq -r --argjson max "$MAX_LINES" --argjson escalate "$ESCALATE_DAYS" '
   | if ($all | length) > $max then $all[:$max] + ["…and \(($all | length) - $max) more"] else $all end
   | join("\n")
 ' <<< "$items")
+if [ "${still_open:-0}" -gt 0 ]; then
+  lines+=$'\n'"Plus $still_open still open from before, listed on Monday."
+fi
 
 # A separate Slack block, as one section is capped at 3000 characters.
 major_lines=$(jq -r --argjson max "$MAX_LINES" '
@@ -180,16 +190,19 @@ major_lines=$(jq -r --argjson max "$MAX_LINES" '
   end
 ' <<< "$majors")
 
-if [ "$(jq length <<< "$items")" -gt 0 ]; then
-  heading=":rotating_light: *Security digest* for \`$REPO\` on \`$REF\`"
+if [ "$reason" = "new" ]; then
+  heading=":rotating_light: *New security issues* in \`$REPO\` on \`$REF\`"
+  button="View vulnerabilities"
+  url=$RUN_URL
+elif [ "$(jq length <<< "$items")" -gt 0 ]; then
+  heading=":calendar: *Weekly security review* for \`$REPO\` on \`$REF\`"
   button="View vulnerabilities"
   url=$RUN_URL
 else
-  heading=":package: *Dependency updates* for \`$REPO\`"
+  heading=":package: *Weekly dependency review* for \`$REPO\`"
   button="View pull requests"
   url="https://github.com/$REPO/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot"
 fi
-[ "$reason" = "weekly" ] && heading+=" - weekly reminder"
 
 payload=$(jq -n --arg heading "$heading" --arg lines "$lines" --arg major_lines "$major_lines" \
   --arg url "$url" --arg button "$button" '{
