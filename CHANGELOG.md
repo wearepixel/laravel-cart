@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.1.1] - 2027-01-01
+
+### Security
+
+- Updated `egulias/email-validator`, `league/commonmark`, `nesbot/carbon` and `nette/utils` in the package's own development and CI, to clear published security advisories. The package's code has not changed. Your app has its own copies through Laravel: run `composer update egulias/email-validator league/commonmark nesbot/carbon nette/utils` to update them.
+
 ## [3.1.0] - 2026-12-19
 
 ### Changed
