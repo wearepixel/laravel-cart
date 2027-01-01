@@ -17,34 +17,10 @@ jobs:
     name: Audit locked dependencies
     runs-on: ubuntu-latest
     steps:
-      - name: Find integration branch
-        id: branch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
-          ref="${{ github.event.repository.default_branch }}"
-          for candidate in develop staging; do
-            if gh api "repos/$REPO/branches/$candidate" > /dev/null 2>&1; then
-              ref="$candidate"
-              break
-            fi
-          done
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ steps.branch.outputs.ref }}
-          persist-credentials: false
-
-      # Synced scripts live on the default branch, which may differ from the
-      # integration branch checked out above.
-      - name: Checkout shared scripts
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          path: .pixel-workflows
-          sparse-checkout: .github/scripts
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       # Each repo owns its exceptions: advisories a developer has reviewed and
@@ -232,16 +208,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           REPO: ${{ github.repository }}
-          REF: ${{ steps.branch.outputs.ref }}
+          REF: ${{ github.event.repository.default_branch }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FINDINGS_DIR: ${{ runner.temp }}
           COMPOSER_OUTCOME: ${{ steps.composer.outcome }}
           NPM_OUTCOME: ${{ steps.npm.outcome }}
           STATE_FILE: .security-digest/state.json
-          SEVERITY_SCRIPT: .pixel-workflows/.github/scripts/dependabot-security-severity.sh
+          SEVERITY_SCRIPT: .github/scripts/dependabot-security-severity.sh
         run: |
           mkdir -p .security-digest
-          bash .pixel-workflows/.github/scripts/security-digest.sh
+          bash .github/scripts/security-digest.sh
 
       - name: Save digest state
         if: ${{ !cancelled() && hashFiles('.security-digest/state.json') != '' }}
