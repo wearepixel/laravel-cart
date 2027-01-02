@@ -12,6 +12,9 @@ updates:
       actions:
         applies-to: version-updates
         patterns: ["*"]
+        update-types:
+          - "minor"
+          - "patch"
     commit-message:
       prefix: "chore"
       include: "scope"
