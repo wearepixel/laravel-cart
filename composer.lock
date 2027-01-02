@@ -509,8 +509,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-28T15:37:14+00:00",
-            "published-time": "2026-12-28T15:38:22+00:00"
+            "time": "2026-12-28T15:37:14+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -1516,8 +1515,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-31T11:53:51+00:00",
-            "published-time": "2026-12-31T12:02:37+00:00"
+            "time": "2026-12-31T11:53:51+00:00"
         },
         {
             "name": "league/config",
@@ -2177,8 +2175,7 @@
                     "type": "opencollective"
                 }
             ],
-            "time": "2026-12-26T11:48:04+00:00",
-            "published-time": "2026-12-26T11:58:22+00:00"
+            "time": "2026-12-26T11:48:04+00:00"
         },
         {
             "name": "nette/schema",
@@ -2329,8 +2326,7 @@
                 "issues": "https://github.com/nette/utils/issues",
                 "source": "https://github.com/nette/utils/tree/v4.1.7"
             },
-            "time": "2026-12-26T19:58:23+00:00",
-            "published-time": "2026-12-26T20:01:47+00:00"
+            "time": "2026-12-26T19:58:23+00:00"
         },
         {
             "name": "nunomaduro/termwind",
@@ -8315,11 +8311,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.2.x-dev",
+            "version": "2.4.1",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/0a017300f3e24b788665ff73bbbfd08532f4b7d9",
-                "reference": "0a017300f3e24b788665ff73bbbfd08532f4b7d9",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/bbf7021779e4d878e07921175373886dc8464944",
+                "reference": "bbf7021779e4d878e07921175373886dc8464944",
                 "shasum": ""
             },
             "require": {
@@ -8375,8 +8371,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-09T07:29:50+00:00",
-            "published-time": "2026-12-30T18:08:42+00:00"
+            "time": "2026-12-21T22:18:31+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -10224,14 +10219,12 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {
-        "phpstan/phpstan": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
         "php": ">=8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.9.0"
 }
